@@ -1,8 +1,9 @@
 // פנדל הזהב – ממשק, מצבים ואירועים.
 // החישובים עצמם (תוצאה, ניקוד, שוער) נמצאים ב-game-logic.js.
-// Firebase יתווסף בשלב 4.
+// פעולות הרשת (התחברות, כינוי, שמירה, לוח) נמצאות ב-firebase.js.
 
 import * as Logic from "./game-logic.js";
+import * as Net from "./firebase.js";
 
 const NICK_MIN = 2;
 const NICK_MAX = 16;
@@ -53,6 +54,7 @@ function showScreen(name, { initial = false } = {}) {
 
   if (name === "nickname") prefillNickname();
   if (name === "game") startRound();
+  if (name === "leaderboard") showLeaderboard();
 }
 
 document.addEventListener("click", (event) => {
@@ -84,6 +86,9 @@ function validateNickname(raw) {
   if (value.length === 0) return "צריך להקליד כינוי.";
   if (value.length < NICK_MIN) return `הכינוי קצר מדי. צריך לפחות ${NICK_MIN} תווים.`;
   if (value.length > NICK_MAX) return `הכינוי ארוך מדי. מותר עד ${NICK_MAX} תווים.`;
+  // הכינוי משמש כמזהה במאגר, שבו אסור לוכסן
+  if (/[/\\]/.test(value)) return "אי אפשר להשתמש בלוכסן (/) בכינוי.";
+  if (!/[\p{L}\p{N}]/u.test(value)) return "הכינוי צריך לכלול לפחות אות או ספרה אחת.";
   return null;
 }
 
@@ -110,13 +115,34 @@ function prefillNickname() {
 
 nickInput.addEventListener("input", clearNickError);
 
-nickForm.addEventListener("submit", (event) => {
+const nickSubmit = $("nickname-submit");
+
+nickForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (nickSubmit.disabled) return;
   const error = validateNickname(nickInput.value);
   if (error) {
     showNickError(error);
     nickInput.focus();
     return;
+  }
+  // תפיסת הכינוי בשרת. בלי חיבור משחקים במצב הדגמה, בלי שמירה
+  if (Net.isOnline()) {
+    nickSubmit.disabled = true;
+    const label = nickSubmit.textContent;
+    nickSubmit.textContent = "בודק כינוי…";
+    const claim = await Net.claimNickname(nickInput.value);
+    nickSubmit.disabled = false;
+    nickSubmit.textContent = label;
+    if (!claim.ok) {
+      showNickError(
+        claim.code === "taken"
+          ? "הכינוי תפוס, בחר כינוי אחר."
+          : "לא הצלחנו לבדוק את הכינוי מול השרת. בדוק את החיבור ונסה שוב."
+      );
+      nickInput.focus();
+      return;
+    }
   }
   const nickname = nickInput.value.trim();
   nickInput.value = nickname;
@@ -125,7 +151,6 @@ nickForm.addEventListener("submit", (event) => {
   } catch {
     // לא קריטי
   }
-  // שלב 4: כאן תיתפס הבעלות על הכינוי ב-Firebase
   showScreen("game");
 });
 
@@ -731,12 +756,136 @@ function fillSummary() {
   $("sum-streak").textContent = String(s.bestStreak);
   $("sum-duration").textContent = String(s.durationSec);
   $("sum-nickname").textContent = nickInput.value.trim() || "—";
-  $("save-status").textContent = "";
+  savedMatch = null;
+  saveButton.textContent = SAVE_LABEL;
+  if (Net.isOnline()) {
+    saveButton.disabled = false;
+    setSaveStatus("");
+  } else {
+    saveButton.disabled = true;
+    setSaveStatus("מצב הדגמה: אין חיבור לשרת, ולכן אי אפשר לשמור את התוצאה.", "error");
+  }
 }
 
-$("save-score").addEventListener("click", () => {
-  // שלב 4: שמירה אמיתית ב-Firestore עם matchId. עד אז לא מציגים "נשמר".
-  $("save-status").textContent = "השמירה עדיין לא מחוברת לשרת, ולכן התוצאה לא נשמרה.";
+// ---------- שמירה ----------
+const saveButton = $("save-score");
+const saveStatus = $("save-status");
+const SAVE_LABEL = saveButton.textContent;
+let savedMatch = null; // matchId של הסבב שכבר נשמר
+
+function setSaveStatus(text, kind = "") {
+  saveStatus.textContent = text;
+  saveStatus.classList.toggle("is-ok", kind === "ok");
+  saveStatus.classList.toggle("is-error", kind === "error");
+}
+
+saveButton.addEventListener("click", async () => {
+  if (!lastStats || saveButton.disabled) return;
+  if (savedMatch === matchId) {
+    setSaveStatus("התוצאה כבר נשמרה.", "ok");
+    return;
+  }
+  saveButton.disabled = true; // מיד, כדי שלחיצה כפולה לא תשמור פעמיים
+  const myMatch = matchId;
+  const result = await Net.saveScore(
+    { matchId: myMatch, nickname: nickInput.value, stats: lastStats },
+    (attempt, total) => setSaveStatus(attempt === 1 ? "שומר…" : `מנסה שוב ${attempt - 1}/${total - 1}…`)
+  );
+  if (myMatch !== matchId) return; // השחקן כבר התחיל סבב חדש
+  if (result.ok) {
+    savedMatch = myMatch;
+    saveButton.textContent = "נשמר";
+    setSaveStatus(result.already ? "התוצאה כבר נשמרה." : "נשמר! התוצאה בלוח המובילים.", "ok");
+    announce("התוצאה נשמרה");
+  } else {
+    saveButton.disabled = false;
+    saveButton.textContent = "נסה שוב";
+    setSaveStatus(
+      result.code === "permission-denied"
+        ? "השרת דחה את השמירה. התוצאה לא נשמרה."
+        : "השמירה נכשלה, התוצאה לא נשמרה. בדוק את החיבור ולחץ \"נסה שוב\".",
+      "error"
+    );
+  }
 });
+
+// ---------- לוח מובילים ----------
+const boardList = $("board-list");
+const boardState = $("board-state");
+const boardRetry = $("board-retry");
+const dateFormat = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "numeric", year: "2-digit" });
+
+async function showLeaderboard() {
+  boardList.replaceChildren();
+  boardRetry.hidden = true;
+  if (!Net.isOnline()) {
+    boardState.textContent = "אין חיבור לשרת, ולכן אי אפשר להציג את הלוח כרגע.";
+    boardRetry.hidden = false;
+    return;
+  }
+  boardState.hidden = false;
+  boardState.textContent = "טוען את הלוח…";
+  const result = await Net.loadLeaderboard();
+  if (current !== "leaderboard") return;
+  if (!result.ok) {
+    boardState.textContent = "לא הצלחנו לטעון את הלוח.";
+    boardRetry.hidden = false;
+    return;
+  }
+  if (result.rows.length === 0) {
+    boardState.textContent = "עוד אין תוצאות בלוח. שחק סבב ושמור את התוצאה כדי להיות הראשון.";
+    return;
+  }
+  boardState.hidden = true;
+  result.rows.forEach((row, i) => {
+    const li = document.createElement("li");
+    li.className = "board-row" + (row.mine ? " is-me" : "");
+    const rank = document.createElement("span");
+    rank.className = "board-rank";
+    rank.textContent = String(i + 1);
+    const who = document.createElement("span");
+    const name = document.createElement("span");
+    name.className = "board-name";
+    name.textContent = row.nickname + (row.mine ? " (אתה)" : "");
+    const meta = document.createElement("span");
+    meta.className = "board-meta";
+    const date = row.date ? `, ${dateFormat.format(row.date)}` : "";
+    meta.textContent = `${row.goals}/10 גולים, רצף שיא ${row.bestStreak}${date}`;
+    who.append(name, meta);
+    const score = document.createElement("span");
+    score.className = "board-score";
+    score.textContent = String(row.score);
+    li.append(rank, who, score);
+    boardList.append(li);
+  });
+}
+
+boardRetry.addEventListener("click", async () => {
+  if (!Net.isOnline()) await connectToServer();
+  showLeaderboard();
+});
+
+// ---------- חיבור לשרת ----------
+const netBox = $("net-box");
+const netStatus = $("net-status");
+const netRetry = $("net-retry");
+
+async function connectToServer() {
+  netRetry.disabled = true;
+  const result = await Net.connect();
+  netRetry.disabled = false;
+  if (result.ok) {
+    netBox.hidden = true;
+    return;
+  }
+  netStatus.textContent =
+    result.code === "not-configured"
+      ? "המשחק עוד לא מחובר לשרת. אפשר לשחק, אבל התוצאות לא יישמרו."
+      : "אין חיבור לשרת. אפשר לשחק במצב הדגמה, אבל התוצאות לא יישמרו.";
+  netBox.hidden = false;
+}
+
+netRetry.addEventListener("click", connectToServer);
+connectToServer();
 
 showScreen(current, { initial: true });

@@ -1,0 +1,62 @@
+rules_version = '2';
+
+// כללי האבטחה של "פנדל הזהב" (PRD סעיף 4.3).
+// קריאה רק למשתמש מחובר. יצירה בלבד, על שמך בלבד, עם ערכים בטווח. אין עדכון ואין מחיקה.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function intIn(v, lo, hi) {
+      return v is int && v >= lo && v <= hi;
+    }
+
+    function validNickname(n) {
+      return n is string && n.size() >= 2 && n.size() <= 16;
+    }
+
+    // כינוי: מזהה המסמך הוא הכינוי באותיות קטנות
+    match /nicknames/{key} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'nickname', 'createdAt'])
+        && request.resource.data.keys().hasAll(['uid', 'nickname', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && validNickname(request.resource.data.nickname)
+        && key == request.resource.data.nickname.lower()
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // תוצאה: מסמך אחד לכל סבב, מזהה uid_matchId
+    match /scores/{scoreId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && validScore(scoreId, request.resource.data);
+      allow update, delete: if false;
+    }
+
+    function validScore(scoreId, d) {
+      return d.keys().hasOnly(['uid', 'matchId', 'nickname', 'score', 'goals', 'kicks',
+                               'shotsOnTarget', 'bestStreak', 'durationSec', 'createdAt'])
+        && d.keys().hasAll(['uid', 'matchId', 'nickname', 'score', 'goals', 'kicks',
+                            'shotsOnTarget', 'bestStreak', 'durationSec', 'createdAt'])
+        && d.uid == request.auth.uid
+        && d.matchId is string && d.matchId.size() >= 8 && d.matchId.size() <= 64
+        && scoreId == d.uid + '_' + d.matchId
+        && validNickname(d.nickname)
+        && intIn(d.score, 0, 1510)
+        && intIn(d.goals, 0, 10)
+        && d.kicks == 10
+        && intIn(d.shotsOnTarget, d.goals, 10)
+        && intIn(d.bestStreak, 0, d.goals)
+        && intIn(d.durationSec, 0, 1800)
+        // כל גול שווה לכל היותר 130 + 30 בונוס רצף
+        && d.score <= d.goals * 160
+        && d.createdAt == request.time
+        // הכינוי חייב להיות שייך למי ששומר
+        && get(/databases/$(database)/documents/nicknames/$(d.nickname.lower())).data.uid == request.auth.uid;
+    }
+  }
+}

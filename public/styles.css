@@ -541,6 +541,17 @@ h1, h2 { margin: 0; font-weight: 700; }
 }
 
 .save-status { min-height: 1.55em; font-weight: 500; }
+.save-status.is-ok { color: var(--gold); }
+.save-status.is-error { color: #FFB4AB; }
+
+/* חיבור לשרת במסך הפתיחה: מוצג רק כשיש בעיה */
+.net-box {
+  margin-top: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid #FFB4AB;
+  border-radius: 10px;
+}
+.net-status { margin: 0 0 var(--space-2); }
 
 /* ---------- לוח מובילים ---------- */
 .lb-title {

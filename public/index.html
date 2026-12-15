@@ -48,6 +48,10 @@
           <button type="button" class="btn btn-primary" data-go="nickname">התחל לשחק</button>
           <button type="button" class="btn btn-secondary" data-go="leaderboard">לוח מובילים</button>
         </div>
+        <div class="net-box" id="net-box" hidden>
+          <p class="net-status" id="net-status" role="status"></p>
+          <button type="button" class="btn btn-secondary btn-small" id="net-retry">נסה להתחבר שוב</button>
+        </div>
       </div>
 
       <p class="privacy fine">
@@ -413,7 +417,8 @@
 
       <div class="board" id="board">
         <ol class="board-list" id="board-list" aria-label="10 התוצאות הגבוהות"></ol>
-        <p class="board-state" id="board-state">עוד אין תוצאות בלוח. שחק סבב ושמור את התוצאה כדי להיות הראשון.</p>
+        <p class="board-state" id="board-state" role="status">טוען את הלוח…</p>
+        <button type="button" class="btn btn-secondary btn-small" id="board-retry" hidden>נסה שוב</button>
       </div>
 
       <div class="actions">
