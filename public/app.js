@@ -133,7 +133,8 @@ nickForm.addEventListener("submit", (event) => {
 const arena = $("arena");
 const GOAL = { centerX: 200, lineY: 236, halfWidth: 139, height: 95 };
 const BALL_HOME = { x: 200, y: 440 };
-const TOUCH_AIM_OFFSET = 55; // בטלפון הסמן מעל האצבע, כדי שלא יוסתר
+// משיכה אחורה: מרחק המשיכה (ביחידות SVG) שנותן עוצמה מלאה
+const MAX_PULL = 120;
 const GRAB_RADIUS = 70;
 
 const toSvg = (p) => ({
@@ -195,9 +196,9 @@ const LINE_LABEL = { goal: "גול", corner: "פינה", edge: "קצה", streak:
 const hasKeyboard = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 const STATUS = {
   ready: hasKeyboard
-    ? "גרור מהכדור לכיוון השער, או כוון בחיצים ובעט במקש רווח."
-    : "גרור מהכדור לכיוון השער ושחרר כדי לבעוט.",
-  aiming: "שחרר כדי לבעוט. גרירה ארוכה = בעיטה חזקה.",
+    ? "משוך את הכדור אחורה ושחרר, או כוון בחיצים ובעט במקש רווח."
+    : "משוך את הכדור אחורה ושחרר כדי לבעוט.",
+  aiming: "שחרר כדי לבעוט. משיכה ארוכה = בעיטה חזקה. חזרה לכדור מבטלת.",
   keyAiming: "ימינה ושמאלה: כיוון. למעלה ולמטה: עוצמה. רווח: בעיטה.",
   flight: "הכדור באוויר…",
 };
@@ -231,6 +232,7 @@ function stopRound() {
   phase = "idle";
   drag = null;
   showAim(false);
+  showPull(false);
   arena.classList.remove("is-dragging");
 }
 
@@ -249,6 +251,7 @@ function resetPitch() {
   setBall(BALL_HOME, 1);
   setKeeper(Logic.KEEPER.home, 0, "ready");
   showAim(false);
+  showPull(false);
   resultBox.hidden = true;
   setPowerMeter(0);
 }
@@ -327,13 +330,38 @@ function setPowerMeter(value) {
 }
 
 // ---------- גרירה ----------
-function aimFromEvent(event) {
-  const p = clientToSvg(event);
-  const offset = event.pointerType === "mouse" ? 0 : TOUCH_AIM_OFFSET;
+// הכדור עף הפוך לכיוון המשיכה. משיכה של MAX_PULL שווה לגרירה מלאה
+// בשיטה הקודמת, כך שהעוצמה והיעד מחושבים באותה לוגיקה.
+function pullFromEvent(event) {
+  const finger = clientToSvg(event);
+  const dx = BALL_HOME.x - finger.x;
+  const dy = BALL_HOME.y - finger.y;
+  const length = Math.hypot(dx, dy);
+  const pull = Math.min(length, MAX_PULL) / MAX_PULL;
+  const scale = length > 0 ? (pull * POWER_REFERENCE) / length : 0;
   return {
-    x: clamp(p.x, AIM_BOX.minX, AIM_BOX.maxX),
-    y: clamp(p.y - offset, AIM_BOX.minY, AIM_BOX.maxY),
+    finger,
+    pull,
+    aim: {
+      x: clamp(BALL_HOME.x + dx * scale, AIM_BOX.minX, AIM_BOX.maxX),
+      y: clamp(BALL_HOME.y + dy * scale, AIM_BOX.minY, AIM_BOX.maxY),
+    },
   };
+}
+
+const pullGroup = $("pull");
+const pullBand = $("pull-band");
+const pullRing = $("pull-ring");
+// ב-SVG המאפיין hidden לא עובד מקוד, לכן משנים את התכונה עצמה
+const showPull = (visible) => pullGroup.toggleAttribute("hidden", !visible);
+
+/** החיווי על הכדור: טבעת עוצמה, ובמשיכה גם גומייה לאצבע (לא ברמה הקשה). */
+function drawPull(value, finger = null) {
+  showPull(true);
+  pullRing.setAttribute("stroke-dasharray", `${Math.round(value * 100)} 100`);
+  const end = finger && !hardMode ? finger : BALL_HOME;
+  pullBand.setAttribute("x2", end.x.toFixed(1));
+  pullBand.setAttribute("y2", end.y.toFixed(1));
 }
 
 function powerFor(aimPoint) {
@@ -355,22 +383,37 @@ arena.addEventListener("pointerdown", (event) => {
   if (Math.hypot(p.x - BALL_HOME.x, p.y - BALL_HOME.y) > GRAB_RADIUS) return;
   event.preventDefault();
   arena.setPointerCapture(event.pointerId);
-  drag = { pointerId: event.pointerId, aim: { ...BALL_HOME } };
+  drag = { pointerId: event.pointerId };
   arena.classList.add("is-dragging");
   setPhase("aiming");
-  drawAim(drag.aim);
+  setPowerMeter(0);
+  drawPull(0);
+  vibrate(8);
 });
 
 arena.addEventListener("pointermove", (event) => {
   if (!drag || event.pointerId !== drag.pointerId) return;
-  drag.aim = aimFromEvent(event);
-  drawAim(drag.aim);
+  const { finger, pull, aim: aimPoint } = pullFromEvent(event);
+  if (pull < Logic.POWER.weak) {
+    showAim(false); // קרוב לכדור: אין בעיטה
+    setPowerMeter(0);
+    drawPull(0, finger);
+    return;
+  }
+  drawAim(aimPoint);
+  drawPull(pull, finger);
 });
 
 arena.addEventListener("pointerup", (event) => {
   if (!drag || event.pointerId !== drag.pointerId) return;
-  const aimPoint = aimFromEvent(event);
+  const { pull, aim: aimPoint } = pullFromEvent(event);
   endDrag();
+  // שחרור ליד הכדור מבטל את הבעיטה
+  if (pull < Logic.POWER.weak) {
+    setPowerMeter(0);
+    setPhase("ready");
+    return;
+  }
   kick(aimPoint);
 });
 
@@ -384,6 +427,7 @@ arena.addEventListener("pointercancel", () => {
 function endDrag() {
   drag = null;
   showAim(false);
+  showPull(false);
   arena.classList.remove("is-dragging");
 }
 
@@ -419,7 +463,9 @@ document.addEventListener("keydown", (event) => {
     keyAim.power = clamp(keyAim.power + (move.power ?? 0) * KEY_AIM.powerStep, 0, 1);
     if (phase === "ready") setPhase("aiming");
     statusText.textContent = STATUS.keyAiming;
-    drawAim(keyAimPoint(keyAim));
+    const point = keyAimPoint(keyAim);
+    drawAim(point);
+    drawPull(powerFor(point));
     return;
   }
   // רווח או Enter בועטים, אבל לא כשהפוקוס על כפתור (שם הם לוחצים על הכפתור)
@@ -427,12 +473,14 @@ document.addEventListener("keydown", (event) => {
   if (isKickKey && phase === "aiming" && keyAim && !event.target.closest("button, a, input")) {
     event.preventDefault();
     showAim(false);
+    showPull(false);
     kick(keyAimPoint(keyAim));
     return;
   }
   if (event.key === "Escape" && phase === "aiming" && keyAim) {
     event.preventDefault();
     showAim(false);
+    showPull(false);
     setPowerMeter(0);
     setPhase("ready");
   }
