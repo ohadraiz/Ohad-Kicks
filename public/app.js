@@ -200,6 +200,7 @@ const STATUS = {
     : "משוך את הכדור אחורה ושחרר כדי לבעוט.",
   aiming: "שחרר כדי לבעוט. משיכה ארוכה = בעיטה חזקה. חזרה לכדור מבטלת.",
   keyAiming: "ימינה ושמאלה: כיוון. למעלה ולמטה: עוצמה. רווח: בעיטה.",
+  forward: "משוך אחורה, לא קדימה.",
   flight: "הכדור באוויר…",
 };
 
@@ -238,6 +239,8 @@ function stopRound() {
 
 function setPhase(next) {
   phase = next;
+  // הרמז "משוך אחורה" מוצג רק כשהכדור מחכה לבעיטה
+  $("pull-hint").toggleAttribute("hidden", next !== "ready");
   if (STATUS[next]) statusText.textContent = STATUS[next];
 }
 
@@ -372,6 +375,8 @@ function setPowerMeter(value) {
 // בשיטה הקודמת, כך שהעוצמה והיעד מחושבים באותה לוגיקה.
 function pullFromEvent(event) {
   const finger = clientToSvg(event);
+  // אי אפשר למשוך קדימה: אצבע לפני הכדור לא נותנת בעיטה
+  if (finger.y < BALL_HOME.y) return { finger, pull: 0, aim: { ...BALL_HOME }, forward: true };
   const dx = BALL_HOME.x - finger.x;
   const dy = BALL_HOME.y - finger.y;
   const length = Math.hypot(dx, dy);
@@ -432,7 +437,8 @@ arena.addEventListener("pointerdown", (event) => {
 
 arena.addEventListener("pointermove", (event) => {
   if (!drag || event.pointerId !== drag.pointerId) return;
-  const { finger, pull, aim: aimPoint } = pullFromEvent(event);
+  const { finger, pull, aim: aimPoint, forward } = pullFromEvent(event);
+  statusText.textContent = forward ? STATUS.forward : STATUS.aiming;
   if (pull < Logic.POWER.weak) {
     showAim(false); // קרוב לכדור: אין בעיטה
     setPowerMeter(0);

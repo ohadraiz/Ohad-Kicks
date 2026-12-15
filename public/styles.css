@@ -389,6 +389,16 @@ h1, h2 { margin: 0; font-weight: 700; }
 /* הקהל שקט יותר מהשוער: עמום, כדי שהשוער הכתום יבלוט */
 #crowd { opacity: 0.72; }
 .kicker-number { font-family: var(--font-display); font-size: 22px; }
+.pull-hint text {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 500;
+  fill: var(--chalk);
+  paint-order: stroke;
+  stroke: #0E1A33;
+  stroke-width: 3px;
+  stroke-opacity: 0.6;
+}
 
 .keeper-number {
   font-family: var(--font-display);

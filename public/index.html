@@ -103,8 +103,7 @@
 
       <div class="arena-wrap">
         <svg class="arena" id="arena" viewBox="0 0 400 520" role="img"
-             aria-labelledby="arena-title" preserveAspectRatio="xMidYMid slice">
-          <title id="arena-title">שער עם שוער בכתום, וכדור על נקודת הפנדל</title>
+             aria-label="זירת הבעיטה" preserveAspectRatio="xMidYMid slice">
           <defs>
             <linearGradient id="g-stands" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stop-color="#091228"/>
@@ -322,6 +321,12 @@
             <text x="0" y="-62" text-anchor="middle" class="kicker-number" fill="#1A2440">10</text>
             <rect x="-4" y="-97" width="8" height="8" fill="#9C6A43"/>
             <circle cx="0" cy="-104" r="10" fill="#2A1C14"/>
+          </g>
+
+          <!-- רמז מתחת לכדור: מושכים אחורה, לא קדימה -->
+          <g class="pull-hint" id="pull-hint" aria-hidden="true" pointer-events="none">
+            <path d="M192 446 L200 454 L208 446 M192 455 L200 463 L208 455" fill="none" stroke="#F4F7FB" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <text x="200" y="481" text-anchor="middle">משוך אחורה</text>
           </g>
 
           <!-- משיכה אחורה: גומייה מהכדור לאצבע וטבעת עוצמה סביב הכדור -->
