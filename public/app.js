@@ -116,6 +116,7 @@ function prefillNickname() {
 nickInput.addEventListener("input", clearNickError);
 
 const nickSubmit = $("nickname-submit");
+let nickClaimed = false; // הכינוי הנוכחי נתפס בשרת לשחקן הזה
 
 nickForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -126,7 +127,8 @@ nickForm.addEventListener("submit", async (event) => {
     nickInput.focus();
     return;
   }
-  // תפיסת הכינוי בשרת. בלי חיבור משחקים במצב הדגמה, בלי שמירה
+  // תפיסת הכינוי בשרת. בלי חיבור משחקים במצב הדגמה, ותופסים את הכינוי בשמירה
+  nickClaimed = false;
   if (Net.isOnline()) {
     nickSubmit.disabled = true;
     const label = nickSubmit.textContent;
@@ -143,6 +145,7 @@ nickForm.addEventListener("submit", async (event) => {
       nickInput.focus();
       return;
     }
+    nickClaimed = true;
   }
   const nickname = nickInput.value.trim();
   nickInput.value = nickname;
@@ -757,14 +760,37 @@ function fillSummary() {
   $("sum-duration").textContent = String(s.durationSec);
   $("sum-nickname").textContent = nickInput.value.trim() || "—";
   savedMatch = null;
-  saveButton.textContent = SAVE_LABEL;
+  saveButton.disabled = false;
   if (Net.isOnline()) {
-    saveButton.disabled = false;
+    saveButton.textContent = SAVE_LABEL;
     setSaveStatus("");
   } else {
-    saveButton.disabled = true;
-    setSaveStatus("מצב הדגמה: אין חיבור לשרת, ולכן אי אפשר לשמור את התוצאה.", "error");
+    // מצב הדגמה: אפשר לנסות להתחבר שוב ולשמור את אותו סבב
+    saveButton.textContent = "התחבר ושמור";
+    setSaveStatus("אין חיבור לשרת, ולכן התוצאה עוד לא נשמרה.", "error");
   }
+}
+
+/** כשהסבב התחיל בלי חיבור: מתחבר לשרת ותופס את הכינוי לפני השמירה. מחזיר true אם אפשר לשמור. */
+async function goOnlineForSave() {
+  setSaveStatus("מתחבר לשרת…");
+  if (!(await connectToServer())) {
+    saveButton.disabled = false;
+    setSaveStatus("עדיין אין חיבור לשרת. התוצאה לא נשמרה. נסה שוב בעוד רגע.", "error");
+    return false;
+  }
+  const claim = await Net.claimNickname(nickInput.value);
+  if (claim.ok) {
+    nickClaimed = true;
+    return true;
+  }
+  if (claim.code === "taken") {
+    setSaveStatus("הכינוי הזה כבר שייך לשחקן אחר, ולכן אי אפשר לשמור את הסבב בשמו.", "error");
+  } else {
+    saveButton.disabled = false;
+    setSaveStatus("לא הצלחנו לבדוק את הכינוי מול השרת. התוצאה לא נשמרה. נסה שוב.", "error");
+  }
+  return false;
 }
 
 // ---------- שמירה ----------
@@ -787,6 +813,8 @@ saveButton.addEventListener("click", async () => {
   }
   saveButton.disabled = true; // מיד, כדי שלחיצה כפולה לא תשמור פעמיים
   const myMatch = matchId;
+  if (!nickClaimed && !(await goOnlineForSave())) return;
+  if (myMatch !== matchId) return;
   const result = await Net.saveScore(
     { matchId: myMatch, nickname: nickInput.value, stats: lastStats },
     (attempt, total) => setSaveStatus(attempt === 1 ? "שומר…" : `מנסה שוב ${attempt - 1}/${total - 1}…`)
@@ -876,13 +904,14 @@ async function connectToServer() {
   netRetry.disabled = false;
   if (result.ok) {
     netBox.hidden = true;
-    return;
+    return true;
   }
   netStatus.textContent =
     result.code === "not-configured"
       ? "המשחק עוד לא מחובר לשרת. אפשר לשחק, אבל התוצאות לא יישמרו."
-      : "אין חיבור לשרת. אפשר לשחק במצב הדגמה, אבל התוצאות לא יישמרו.";
+      : "אין חיבור לשרת. אפשר לשחק, ובסוף הסבב לנסות להתחבר ולשמור.";
   netBox.hidden = false;
+  return false;
 }
 
 netRetry.addEventListener("click", connectToServer);
