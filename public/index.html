@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0E1A33">
+  <meta name="description" content="פנדל הזהב: 10 בעיטות מול שוער, ניקוד ולוח מובילים משותף.">
+  <title>פנדל הזהב</title>
+  <link rel="preload" href="fonts/karantina-700-hebrew.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/rubik-hebrew.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <!-- הכרזות למקריאי מסך -->
+  <p id="announcer" class="sr-only" aria-live="polite"></p>
+
+  <main id="app">
+
+    <!-- ===== מסך פתיחה ===== -->
+    <section class="screen screen-home" data-screen="home" aria-labelledby="home-title">
+      <div class="home-hero">
+        <p class="home-kicker">10 בעיטות. שוער אחד. לוח אחד לכולם.</p>
+        <h1 id="home-title" class="home-title" tabindex="-1">פנדל הזהב</h1>
+      </div>
+
+      <div class="panel home-panel">
+        <h2 class="panel-title">איך משחקים</h2>
+        <p>גוררים מהכדור לכיוון השער ומשחררים כדי לבעוט. ככל שהגרירה ארוכה יותר, הבעיטה חזקה יותר.</p>
+        <p>בסבב יש 10 בעיטות, והשוער משתפר ככל שהסבב מתקדם. בעיטה לפינה שווה יותר.</p>
+
+        <details class="scoring">
+          <summary>איך מחשבים נקודות?</summary>
+          <table class="scoring-table">
+            <caption class="sr-only">טבלת ניקוד לכל בעיטה</caption>
+            <tbody>
+              <tr><th scope="row">גול</th><td>100</td></tr>
+              <tr><th scope="row">גול לפינה</th><td>30+</td></tr>
+              <tr><th scope="row">גול לקצה השער</th><td>15+</td></tr>
+              <tr><th scope="row">בעיטה חזקה ומדויקת</th><td>10+</td></tr>
+              <tr><th scope="row">רצף גולים, מהגול השלישי</th><td>עד 30+</td></tr>
+            </tbody>
+          </table>
+          <p class="fine">מקבלים בונוס אחד בלבד על מיקום: פינה או קצה. הצלה, החטאה או פגיעה בעמוד מאפסות את הרצף.</p>
+        </details>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" data-go="nickname">התחל לשחק</button>
+          <button type="button" class="btn btn-secondary" data-go="leaderboard">לוח מובילים</button>
+        </div>
+      </div>
+
+      <p class="privacy fine">
+        נשמרים רק הכינוי שתבחר והתוצאות שתבחר לשמור, ורק כשתלחץ על "שמור". אפשר לבקש מבעל המשחק למחוק אותם.
+      </p>
+    </section>
+
+    <!-- ===== מסך כינוי ===== -->
+    <section class="screen screen-nickname" data-screen="nickname" aria-labelledby="nickname-title" hidden>
+      <div class="panel">
+        <h2 id="nickname-title" class="screen-title" tabindex="-1">מה הכינוי שלך?</h2>
+        <p>הכינוי יופיע בלוח המובילים. אל תכתוב בו שם מלא או פרטים אישיים.</p>
+
+        <form id="nickname-form" class="nickname-form" novalidate>
+          <label for="nickname-input" class="field-label">כינוי</label>
+          <input id="nickname-input" name="nickname" type="text" class="field-input"
+                 autocomplete="off" autocapitalize="off" spellcheck="false"
+                 maxlength="16" required aria-describedby="nickname-hint nickname-error">
+          <p id="nickname-hint" class="fine">בין 2 ל-16 תווים.</p>
+          <p id="nickname-error" class="field-error" role="alert" hidden></p>
+
+          <div class="actions">
+            <button type="submit" class="btn btn-primary" id="nickname-submit">לשער</button>
+            <button type="button" class="btn btn-secondary" data-go="home">חזרה</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ===== מסך משחק ===== -->
+    <section class="screen screen-game" data-screen="game" aria-labelledby="game-title" hidden>
+      <h2 id="game-title" class="sr-only" tabindex="-1">משחק</h2>
+
+      <!-- לוח התוצאות: הפריט הבולט במשחק -->
+      <div class="scoreboard" role="group" aria-label="לוח תוצאות">
+        <div class="sb-cell">
+          <span class="sb-label">בעיטה</span>
+          <span class="sb-value"><span id="hud-kick">1</span><span class="sb-of">/10</span></span>
+        </div>
+        <div class="sb-cell sb-main">
+          <span class="sb-label">ניקוד</span>
+          <span class="sb-value" id="hud-score">0</span>
+        </div>
+        <div class="sb-cell">
+          <span class="sb-label">רצף</span>
+          <span class="sb-value" id="hud-streak">0</span>
+        </div>
+      </div>
+
+      <div class="arena-wrap">
+        <svg class="arena" id="arena" viewBox="0 0 400 520" role="img"
+             aria-labelledby="arena-title" preserveAspectRatio="xMidYMid meet">
+          <title id="arena-title">שער עם שוער בכתום, וכדור על נקודת הפנדל</title>
+          <defs>
+            <linearGradient id="g-stands" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#091228"/>
+              <stop offset="1" stop-color="#16264A"/>
+            </linearGradient>
+            <radialGradient id="g-flood" cx="0.5" cy="0.35" r="0.6">
+              <stop offset="0" stop-color="#FFF6D8" stop-opacity="0.22"/>
+              <stop offset="0.55" stop-color="#FFF6D8" stop-opacity="0.07"/>
+              <stop offset="1" stop-color="#FFF6D8" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="g-pitch-light" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.10"/>
+              <stop offset="1" stop-color="#000000" stop-opacity="0.18"/>
+            </linearGradient>
+            <pattern id="p-net" width="10" height="10" patternUnits="userSpaceOnUse">
+              <path d="M0 0 L10 10 M10 0 L0 10" stroke="#F4F7FB" stroke-opacity="0.22" stroke-width="0.8"/>
+            </pattern>
+            <radialGradient id="g-ball" cx="0.36" cy="0.3" r="0.75">
+              <stop offset="0" stop-color="#FFFFFF"/>
+              <stop offset="0.7" stop-color="#E6EAF1"/>
+              <stop offset="1" stop-color="#B7C0CF"/>
+            </radialGradient>
+            <linearGradient id="g-jersey" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#FF8F3D"/>
+              <stop offset="0.55" stop-color="#FF7A1A"/>
+              <stop offset="1" stop-color="#D9590A"/>
+            </linearGradient>
+            <linearGradient id="g-skin" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stop-color="#D49A6D"/>
+              <stop offset="1" stop-color="#B57A4E"/>
+            </linearGradient>
+            <polygon id="pent" points="0,-6 5.71,-1.85 3.53,4.85 -3.53,4.85 -5.71,-1.85"/>
+            <clipPath id="clip-ball"><circle r="20"/></clipPath>
+            <clipPath id="clip-arena"><rect width="400" height="520" rx="12"/></clipPath>
+          </defs>
+
+          <g clip-path="url(#clip-arena)">
+          <!-- יציע ותאורה -->
+          <rect width="400" height="240" fill="url(#g-stands)"/>
+          <ellipse cx="200" cy="150" rx="260" ry="170" fill="url(#g-flood)"/>
+
+          <!-- מגרש -->
+          <g class="pitch">
+            <rect y="236" width="400" height="284" fill="#2E7D4F"/>
+            <rect y="262" width="400" height="30" fill="#24663F"/>
+            <rect y="328" width="400" height="42" fill="#24663F"/>
+            <rect y="418" width="400" height="54" fill="#24663F"/>
+            <rect y="236" width="400" height="284" fill="url(#g-pitch-light)"/>
+            <g stroke="#F4F7FB" stroke-opacity="0.75" stroke-width="2" fill="none">
+              <line x1="0" y1="236" x2="400" y2="236"/>
+              <path d="M30 236 L14 266 L386 266 L370 236"/>
+              <path d="M-10 236 L-60 330 L460 330 L410 236"/>
+            </g>
+            <ellipse cx="200" cy="452" rx="5" ry="2" fill="#F4F7FB" fill-opacity="0.8"/>
+          </g>
+
+          <!-- שער -->
+          <g class="goal">
+            <rect x="61" y="141" width="278" height="95" fill="#0A1328" fill-opacity="0.55"/>
+            <rect x="61" y="141" width="278" height="95" fill="url(#p-net)"/>
+            <g fill="#F4F7FB">
+              <rect x="55" y="135" width="6" height="101" rx="2"/>
+              <rect x="339" y="135" width="6" height="101" rx="2"/>
+              <rect x="55" y="135" width="290" height="6" rx="2"/>
+            </g>
+            <g fill="#000" fill-opacity="0.18">
+              <rect x="59" y="141" width="2" height="95"/>
+              <rect x="343" y="141" width="2" height="95"/>
+            </g>
+          </g>
+
+          <!-- שוער: מבט חזיתי, תנוחת המתנה -->
+          <g class="keeper" id="keeper" transform="translate(200 236) scale(0.82)">
+            <g class="keeper-body" id="keeper-body">
+              <ellipse cx="0" cy="1" rx="24" ry="4" fill="#000" fill-opacity="0.35"/>
+              <!-- רגליים -->
+              <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M-6 -40 L-15 -24 L-15 -6" stroke="url(#g-skin)" stroke-width="8"/>
+                <path d="M6 -40 L15 -24 L15 -6" stroke="url(#g-skin)" stroke-width="8"/>
+                <path d="M-15 -20 L-15 -5" stroke="#1F2B4D" stroke-width="9"/>
+                <path d="M15 -20 L15 -5" stroke="#1F2B4D" stroke-width="9"/>
+                <path d="M-19 -18 H-11 M11 -18 H19" stroke="#FF7A1A" stroke-width="1.6"/>
+              </g>
+              <ellipse cx="-16" cy="-2" rx="8" ry="3.8" fill="#141826"/>
+              <ellipse cx="16" cy="-2" rx="8" ry="3.8" fill="#141826"/>
+              <!-- מכנסיים -->
+              <path d="M-14 -51 H14 L15.5 -37 H3 L0 -41 L-3 -37 H-15.5 Z" fill="#1A2440"/>
+              <!-- זרועות -->
+              <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M-13 -71 L-25 -60 L-29 -48" stroke="#FF7A1A" stroke-width="7.5"/>
+                <path d="M13 -71 L25 -60 L29 -48" stroke="#D9590A" stroke-width="7.5"/>
+              </g>
+              <!-- חולצה -->
+              <path d="M-15 -74 Q0 -78 15 -74 L13 -49 H-13 Z" fill="url(#g-jersey)"/>
+              <path d="M-13 -50 H13" stroke="#0E1A33" stroke-opacity="0.35" stroke-width="2"/>
+              <text x="0" y="-55" text-anchor="middle" class="keeper-number">1</text>
+              <!-- כפפות -->
+              <g stroke="#C9D2E0" stroke-width="1">
+                <ellipse cx="-30" cy="-44" rx="5.8" ry="6.8" fill="#F4F7FB"/>
+                <ellipse cx="30" cy="-44" rx="5.8" ry="6.8" fill="#F4F7FB"/>
+              </g>
+              <path d="M-33 -47 V-41 M-30 -48 V-40 M-27 -47 V-41 M27 -47 V-41 M30 -48 V-40 M33 -47 V-41"
+                    stroke="#F2B632" stroke-width="1" stroke-linecap="round"/>
+              <!-- צוואר וראש -->
+              <rect x="-3.2" y="-81" width="6.4" height="7" fill="#B57A4E"/>
+              <path d="M-5 -76.5 Q0 -72 5 -76.5" stroke="#0E1A33" stroke-width="1.8" fill="none"/>
+              <ellipse cx="-7.4" cy="-86" rx="1.7" ry="2.5" fill="#B57A4E"/>
+              <ellipse cx="7.4" cy="-86" rx="1.7" ry="2.5" fill="#B57A4E"/>
+              <ellipse cx="0" cy="-86.5" rx="7.4" ry="8.6" fill="url(#g-skin)"/>
+              <path d="M-7.6 -87.5 Q-8.4 -96.5 0 -96.8 Q8.4 -96.5 7.6 -87.5 Q5 -92.5 0 -92 Q-5 -92.5 -7.6 -87.5 Z" fill="#2A1D14"/>
+              <circle cx="-2.7" cy="-86.5" r="0.95" fill="#1B1410"/>
+              <circle cx="2.7" cy="-86.5" r="0.95" fill="#1B1410"/>
+              <path d="M-2 -82 Q0 -81 2 -82" stroke="#6E4428" stroke-width="0.9" fill="none" stroke-linecap="round"/>
+            </g>
+          </g>
+
+          <!-- סימון כיוון (יופעל בשלב 3) -->
+          <g class="aim" id="aim" hidden>
+            <path id="aim-line" d="" fill="none" stroke="#F4F7FB" stroke-width="2.5" stroke-dasharray="6 7" stroke-linecap="round"/>
+            <circle id="aim-target" r="9" fill="none" stroke="#F2B632" stroke-width="2.5"/>
+          </g>
+
+          <!-- כדור -->
+          <g class="ball" id="ball" transform="translate(200 440)">
+            <circle r="20" fill="url(#g-ball)"/>
+            <g clip-path="url(#clip-ball)" fill="#1B2030">
+              <use href="#pent" transform="scale(1.08)"/>
+              <use href="#pent" transform="translate(9.99 -13.75) rotate(216)"/>
+              <use href="#pent" transform="translate(16.17 5.25) rotate(288)"/>
+              <use href="#pent" transform="translate(0 17) rotate(0)"/>
+              <use href="#pent" transform="translate(-16.17 5.25) rotate(72)"/>
+              <use href="#pent" transform="translate(-9.99 -13.75) rotate(144)"/>
+            </g>
+            <g stroke="#1B2030" stroke-width="1" stroke-opacity="0.55">
+              <path d="M0 -6.5 V-11 M6.2 -2 L10.5 -3.4 M3.8 5.3 L6.5 8.9 M-3.8 5.3 L-6.5 8.9 M-6.2 -2 L-10.5 -3.4"/>
+            </g>
+            <circle r="20" fill="none" stroke="#8D97A8" stroke-width="1"/>
+          </g>
+          </g>
+        </svg>
+
+        <!-- הודעת תוצאה (תופעל בשלב 3) -->
+        <div class="result" id="result" hidden>
+          <p class="result-title" id="result-title"></p>
+          <ul class="result-points" id="result-points"></ul>
+        </div>
+      </div>
+
+      <div class="game-footer">
+        <div class="power" id="power" aria-hidden="true">
+          <span class="power-label">עוצמה</span>
+          <span class="power-track"><span class="power-fill" id="power-fill"></span></span>
+        </div>
+        <p class="game-status" id="game-status">גרור מהכדור לכיוון השער ושחרר כדי לבעוט.</p>
+        <div class="actions actions-row">
+          <!-- זמני לשלב 2: מעבר לסיכום בלי לשחק. יוסר בשלב 3 -->
+          <button type="button" class="btn btn-secondary btn-small" data-go="summary">לסיכום (זמני)</button>
+          <button type="button" class="btn btn-quiet btn-small" id="exit-round">יציאה</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== מסך סיכום ===== -->
+    <section class="screen screen-summary" data-screen="summary" aria-labelledby="summary-title" hidden>
+      <div class="panel">
+        <h2 id="summary-title" class="screen-title" tabindex="-1">סוף הסבב</h2>
+
+        <p class="summary-score"><span class="summary-score-value" id="sum-score">0</span> <span class="summary-score-unit">נקודות</span></p>
+
+        <dl class="stats">
+          <div><dt>גולים</dt><dd><span id="sum-goals">0</span>/10</dd></div>
+          <div><dt>בעיטות למסגרת</dt><dd id="sum-on-target">0</dd></div>
+          <div><dt>דיוק</dt><dd><span id="sum-accuracy">0</span>%</dd></div>
+          <div><dt>רצף שיא</dt><dd id="sum-streak">0</dd></div>
+          <div><dt>משך הסבב</dt><dd><span id="sum-duration">0</span> שניות</dd></div>
+        </dl>
+
+        <p>התוצאה תישמר בלוח בשם <strong id="sum-nickname">—</strong>.</p>
+        <p id="save-status" class="save-status" role="status"></p>
+
+        <div class="actions">
+          <button type="button" class="btn btn-primary" id="save-score">שמור תוצאה בלוח המובילים</button>
+          <button type="button" class="btn btn-secondary" data-go="game">שחק שוב</button>
+          <button type="button" class="btn btn-quiet" data-go="home">חזרה לתפריט (בלי לשמור)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== לוח מובילים ===== -->
+    <section class="screen screen-leaderboard" data-screen="leaderboard" aria-labelledby="lb-title" hidden>
+      <h2 id="lb-title" class="lb-title" tabindex="-1">לוח המובילים</h2>
+      <p class="lb-sub">10 התוצאות הגבוהות של כל השחקנים.</p>
+
+      <div class="board" id="board">
+        <ol class="board-list" id="board-list" aria-label="10 התוצאות הגבוהות"></ol>
+        <p class="board-state" id="board-state">עוד אין תוצאות בלוח. שחק סבב ושמור את התוצאה כדי להיות הראשון.</p>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-primary" data-go="nickname">שחק</button>
+        <button type="button" class="btn btn-secondary" data-go="home">חזרה</button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- אישור יציאה באמצע סבב -->
+  <dialog class="dialog" id="exit-dialog" aria-labelledby="exit-dialog-title">
+    <h2 id="exit-dialog-title" class="dialog-title">לצאת מהסבב?</h2>
+    <p>הסבב הנוכחי יאבד והתוצאה לא תישמר.</p>
+    <div class="actions">
+      <button type="button" class="btn btn-danger" id="exit-confirm">צא מהסבב</button>
+      <button type="button" class="btn btn-secondary" id="exit-cancel" autofocus>המשך לשחק</button>
+    </div>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# תלויות וכלים
+node_modules/
+
+# סודות ומפתחות – אסור במאגר ציבורי
+.env
+.env.*
+*service-account*.json
+*-adminsdk-*.json
+*.pem
+*.key
+
+# Firebase מקומי
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+*-debug.log
+
+# הגדרות מקומיות של כלי הפיתוח
+.claude/
+
+# מערכת
+.DS_Store
+Thumbs.db
+desktop.ini
