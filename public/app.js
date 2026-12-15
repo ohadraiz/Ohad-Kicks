@@ -7,6 +7,7 @@ import * as Logic from "./game-logic.js";
 const NICK_MIN = 2;
 const NICK_MAX = 16;
 const NICK_STORAGE_KEY = "golden-penalty:nickname";
+const HARD_STORAGE_KEY = "golden-penalty:hard";
 const RESULT_HOLD_MS = 1200;
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -62,6 +63,19 @@ document.addEventListener("click", (event) => {
 
 // ---------- כינוי ----------
 const nickForm = $("nickname-form");
+const hardToggle = $("hard-mode");
+try {
+  hardToggle.checked = localStorage.getItem(HARD_STORAGE_KEY) === "1";
+} catch {
+  // localStorage חסום: מתחילים ברמה הרגילה
+}
+hardToggle.addEventListener("change", () => {
+  try {
+    localStorage.setItem(HARD_STORAGE_KEY, hardToggle.checked ? "1" : "0");
+  } catch {
+    // לא קריטי
+  }
+});
 const nickInput = $("nickname-input");
 const nickError = $("nickname-error");
 
@@ -153,6 +167,8 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
 const ball = $("ball");
 const keeper = $("keeper");
 const aim = $("aim");
+// ב-SVG המאפיין hidden לא עובד מקוד, לכן משנים את התכונה עצמה
+const showAim = (visible) => aim.toggleAttribute("hidden", !visible);
 const aimLine = $("aim-line");
 const aimTarget = $("aim-target");
 const power = $("power");
@@ -175,9 +191,14 @@ const RESULT_TEXT = {
 };
 const LINE_LABEL = { goal: "גול", corner: "פינה", edge: "קצה", streak: "רצף" };
 
+// מחשב עם עכבר ומקלדת: מציגים גם את הוראת החיצים
+const hasKeyboard = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 const STATUS = {
-  ready: "גרור מהכדור לכיוון השער ושחרר כדי לבעוט.",
+  ready: hasKeyboard
+    ? "גרור מהכדור לכיוון השער, או כוון בחיצים ובעט במקש רווח."
+    : "גרור מהכדור לכיוון השער ושחרר כדי לבעוט.",
   aiming: "שחרר כדי לבעוט. גרירה ארוכה = בעיטה חזקה.",
+  keyAiming: "ימינה ושמאלה: כיוון. למעלה ולמטה: עוצמה. רווח: בעיטה.",
   flight: "הכדור באוויר…",
 };
 
@@ -189,6 +210,8 @@ let roundStartedAt = 0;
 let token = 0;        // מבטל אנימציות של סבב שהסתיים
 let drag = null;
 let lastStats = null;
+let hardMode = false;  // רמה קשה: בלי קו כיוון לפני הבעיטה
+let keyAim = null;     // כיוון בחיצים: { angle, power }
 
 function startRound() {
   token++;
@@ -196,6 +219,8 @@ function startRound() {
   matchId = crypto.randomUUID();
   roundStartedAt = performance.now();
   lastStats = null;
+  keyAim = null;
+  hardMode = hardToggle.checked;
   resetPitch();
   updateHud();
   setPhase("ready");
@@ -205,7 +230,7 @@ function stopRound() {
   token++;
   phase = "idle";
   drag = null;
-  aim.hidden = true;
+  showAim(false);
   arena.classList.remove("is-dragging");
 }
 
@@ -223,7 +248,7 @@ function updateHud() {
 function resetPitch() {
   setBall(BALL_HOME, 1);
   setKeeper(Logic.KEEPER.home, 0, "ready");
-  aim.hidden = true;
+  showAim(false);
   resultBox.hidden = true;
   setPowerMeter(0);
 }
@@ -315,8 +340,9 @@ function powerFor(aimPoint) {
   return Logic.powerFromDrag(aimPoint.x - BALL_HOME.x, aimPoint.y - BALL_HOME.y, POWER_REFERENCE);
 }
 
-function drawAim(aimPoint) {
-  aim.hidden = false;
+function drawAim(aimPoint, { reveal = false } = {}) {
+  // ברמה הקשה הקו והסמן מוסתרים עד אחרי הבעיטה
+  showAim(!hardMode || reveal);
   aimLine.setAttribute("d", `M${BALL_HOME.x} ${BALL_HOME.y} L${aimPoint.x.toFixed(1)} ${aimPoint.y.toFixed(1)}`);
   aimTarget.setAttribute("cx", aimPoint.x.toFixed(1));
   aimTarget.setAttribute("cy", aimPoint.y.toFixed(1));
@@ -357,9 +383,60 @@ arena.addEventListener("pointercancel", () => {
 
 function endDrag() {
   drag = null;
-  aim.hidden = true;
+  showAim(false);
   arena.classList.remove("is-dragging");
 }
+
+// ---------- חיצים במקלדת ----------
+// ימינה ושמאלה מסובבים את הכיוון, למעלה ולמטה משנים את העוצמה.
+// נקודת היעד היא כמו בגרירה: בכיוון שנבחר ובמרחק שתלוי בעוצמה.
+const KEY_AIM = { angleStep: 3, maxAngle: 60, powerStep: 0.04, start: { angle: 0, power: 0.55 } };
+
+function keyAimPoint({ angle, power: p }) {
+  const rad = (angle * Math.PI) / 180;
+  const r = p * POWER_REFERENCE;
+  return {
+    x: clamp(BALL_HOME.x + Math.sin(rad) * r, AIM_BOX.minX, AIM_BOX.maxX),
+    y: clamp(BALL_HOME.y - Math.cos(rad) * r, AIM_BOX.minY, AIM_BOX.maxY),
+  };
+}
+
+const ARROWS = {
+  ArrowLeft: { angle: -1 },
+  ArrowRight: { angle: 1 },
+  ArrowUp: { power: 1 },
+  ArrowDown: { power: -1 },
+};
+
+document.addEventListener("keydown", (event) => {
+  if (screens.get("game").hidden || exitDialog.open || drag) return;
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+  const move = ARROWS[event.key];
+  if (move && (phase === "ready" || phase === "aiming")) {
+    event.preventDefault();
+    if (!keyAim || phase === "ready") keyAim = { ...(keyAim ?? KEY_AIM.start) };
+    keyAim.angle = clamp(keyAim.angle + (move.angle ?? 0) * KEY_AIM.angleStep, -KEY_AIM.maxAngle, KEY_AIM.maxAngle);
+    keyAim.power = clamp(keyAim.power + (move.power ?? 0) * KEY_AIM.powerStep, 0, 1);
+    if (phase === "ready") setPhase("aiming");
+    statusText.textContent = STATUS.keyAiming;
+    drawAim(keyAimPoint(keyAim));
+    return;
+  }
+  // רווח או Enter בועטים, אבל לא כשהפוקוס על כפתור (שם הם לוחצים על הכפתור)
+  const isKickKey = event.key === " " || event.key === "Enter";
+  if (isKickKey && phase === "aiming" && keyAim && !event.target.closest("button, a, input")) {
+    event.preventDefault();
+    showAim(false);
+    kick(keyAimPoint(keyAim));
+    return;
+  }
+  if (event.key === "Escape" && phase === "aiming" && keyAim) {
+    event.preventDefault();
+    showAim(false);
+    setPowerMeter(0);
+    setPhase("ready");
+  }
+});
 
 // ---------- בעיטה ----------
 function vibrate(pattern) {
@@ -381,6 +458,8 @@ function kick(aimPoint) {
   });
 
   setPhase("flight");
+  // ברמה הקשה מראים את המסלול רק עכשיו, אחרי הבעיטה
+  if (hardMode) drawAim(aimPoint, { reveal: true });
   vibrate(15);
   const myToken = token;
   animateKick({ result, dive, kickPower }).then(() => {

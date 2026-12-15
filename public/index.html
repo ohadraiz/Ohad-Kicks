@@ -27,7 +27,7 @@
 
       <div class="panel home-panel">
         <h2 class="panel-title">איך משחקים</h2>
-        <p>גוררים מהכדור לכיוון השער ומשחררים כדי לבעוט. ככל שהגרירה ארוכה יותר, הבעיטה חזקה יותר.</p>
+        <p>גוררים מהכדור לכיוון השער ומשחררים כדי לבעוט. ככל שהגרירה ארוכה יותר, הבעיטה חזקה יותר. במחשב אפשר גם לכוון בחיצים (ימינה ושמאלה לכיוון, למעלה ולמטה לעוצמה) ולבעוט במקש רווח.</p>
         <p>בסבב יש 10 בעיטות, והשוער משתפר ככל שהסבב מתקדם. לפעמים הוא מנחש צד מראש, אז כדאי לגוון. בעיטה לפינה שווה יותר.</p>
 
         <details class="scoring">
@@ -68,6 +68,10 @@
                  maxlength="16" required aria-describedby="nickname-hint nickname-error">
           <p id="nickname-hint" class="fine">בין 2 ל-16 תווים.</p>
           <p id="nickname-error" class="field-error" role="alert" hidden></p>
+          <label class="check">
+            <input type="checkbox" id="hard-mode" name="hard">
+            <span><strong>רמה קשה:</strong> לא רואים את קו הכיוון לפני הבעיטה, רק אחריה.</span>
+          </label>
 
           <div class="actions">
             <button type="submit" class="btn btn-primary" id="nickname-submit">לשער</button>
