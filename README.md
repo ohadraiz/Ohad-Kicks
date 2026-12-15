@@ -21,10 +21,10 @@
 
 ## טכנולוגיות
 
-- HTML, CSS ו-JavaScript רגילים, עם SVG לזירה. בלי framework ובלי שלב build.
-- Firebase: התחברות אנונימית (Authentication), מאגר Cloud Firestore וכללי אבטחה, ופרסום ב-Hosting.
-- Firebase JS SDK בגרסה קבועה (13.5.1) מ-gstatic.
-- גופנים מקומיים: Karantina ו-Rubik, ברישיון OFL (בתיקייה `public/fonts/`).
+- **קוד המשחק:** HTML, CSS ו-JavaScript רגילים, עם SVG לזירה. בלי framework ובלי שלב build.
+- **שרת:** Firebase, עם התחברות אנונימית (Authentication), מאגר Cloud Firestore וכללי אבטחה, ופרסום ב-Hosting.
+- **ספריית Firebase:** ‏Firebase JS SDK בגרסה קבועה (13.5.1), נטענת מ-gstatic.
+- **גופנים:** Karantina ו-Rubik, שמורים בתוך הפרויקט (בתיקייה `public/fonts/`), ברישיון OFL.
 
 ## מבנה הקבצים
 
