@@ -304,7 +304,7 @@
 #### 4.5 מבנה קבצים
 
 ```
-README.md            תיאור, קישור חי, הרצה מקומית, מגבלות, מה נשמר בשרת
+README.md            תיאור, קישור חי, מגבלות, מה נשמר בשרת
 PRD.md               המסמך הזה
 CLAUDE.md            הנחיות קבועות לסוכן הפיתוח
 firebase.json        Hosting על public, ו-Firestore rules

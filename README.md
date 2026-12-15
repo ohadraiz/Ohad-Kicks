@@ -40,34 +40,6 @@
 | `firebase.json` | הגדרות Hosting וכללי Firestore |
 | `tests/game-logic.test.js` | בדיקות ללוגיקת המשחק |
 
-## הרצה מקומית
-
-המשחק משתמש ב-ES modules, ולכן צריך שרת מקומי. פתיחה ישירה של `index.html` מהדיסק (`file://`) לא תעבוד.
-
-1. מתקינים [Node.js](https://nodejs.org) (גרסה 18 ומעלה).
-2. מריצים מתיקיית המאגר:
-
-   ```bash
-   npx serve public
-   ```
-
-3. פותחים את הכתובת שמוצגת (בדרך כלל http://localhost:3000).
-
-אפשר גם להשתמש ב-Live Server של VS Code על התיקייה `public`.
-
-**בדיקות הלוגיקה:**
-
-```bash
-node tests/game-logic.test.js
-```
-
-**פרסום** (דורש הרשאה לפרויקט Firebase):
-
-```bash
-npx firebase-tools login
-npx firebase-tools deploy --only hosting,firestore:rules --project ohad-kicks
-```
-
 ## מה נשמר בשרת
 
 - **כינוי:** הכינוי והמזהה האנונימי של השחקן, כדי שכל כינוי יהיה של שחקן אחד.
