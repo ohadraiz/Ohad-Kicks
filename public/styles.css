@@ -373,10 +373,28 @@ h1, h2 { margin: 0; font-weight: 700; }
   fill: var(--night);
 }
 
+/* תנוחות השוער: רק קבוצת הזרועות של התנוחה הנוכחית מוצגת */
+.keeper .arms { display: none; }
+.keeper[data-pose="ready"] .arms-ready,
+.keeper[data-pose="reach"] .arms-reach,
+.keeper[data-pose="clap"] .arms-clap,
+.keeper[data-pose="head"] .arms-head { display: inline; }
+
+.keeper[data-pose="ready"] .keeper-body {
+  animation: keeper-sway 1.6s ease-in-out infinite alternate;
+}
+@keyframes keeper-sway {
+  from { transform: translateX(-2px); }
+  to { transform: translateX(2px); }
+}
+
+.arena.is-dragging { cursor: grabbing; }
+.arena { cursor: grab; }
+
 .result {
   position: absolute;
   inset-inline: 0;
-  top: 8%;
+  top: 50%; /* מתחת לשער, כדי שהכדור והשוער יישארו גלויים */
   margin-inline: auto;
   width: fit-content;
   min-width: 60%;
@@ -400,6 +418,15 @@ h1, h2 { margin: 0; font-weight: 700; }
   padding: 0;
   font-variant-numeric: tabular-nums;
 }
+.result-points li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+.result-points bdi { font-weight: 500; }
+.result.is-goal { border-color: var(--gold); }
+.result.is-fail { border-color: var(--chalk-muted); }
+.result.is-fail .result-title { color: var(--chalk); }
 
 .game-footer {
   text-align: center;
@@ -415,19 +442,39 @@ h1, h2 { margin: 0; font-weight: 700; }
   color: var(--chalk-muted);
 }
 .power-track {
+  position: relative;
   flex: 1;
-  height: 10px;
+  height: 12px;
   background: var(--night-deep);
   border: 1px solid #1F335E;
   border-radius: 999px;
   overflow: hidden;
 }
+/* אזור הבעיטה החזקה: 65%–90% */
+.power-zone {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 65%;
+  width: 25%;
+  background: rgba(242, 182, 50, 0.22);
+  border-inline: 1px solid rgba(242, 182, 50, 0.7);
+}
 .power-fill {
+  position: relative;
   display: block;
   height: 100%;
   width: 0%;
-  background: var(--gold);
+  background: var(--chalk-muted);
 }
+.power.is-strong .power-fill { background: var(--gold); }
+.power-value {
+  min-width: 3.2em;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.power.is-strong .power-value { color: var(--gold); font-weight: 500; }
 
 .game-status {
   margin: 0 auto;
@@ -571,6 +618,23 @@ h1, h2 { margin: 0; font-weight: 700; }
   .sb-main .sb-value { font-size: 2.25rem; }
   .game-footer { grid-area: footer; align-self: end; }
   .game-status { font-size: 0.9375rem; line-height: 1.4; }
+  .arena-wrap { overflow: hidden; }
+  .result {
+    top: auto;
+    bottom: 6%;
+    min-width: 0;
+    max-width: 92%;
+    padding: var(--space-2) var(--space-4);
+  }
+  .result-title { font-size: 2.25rem; margin-bottom: var(--space-1); }
+  .result-points {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    column-gap: var(--space-4);
+    font-size: 0.9375rem;
+  }
+  .result-points li { gap: var(--space-2); }
   .power { margin-bottom: var(--space-1); }
   .actions-row { flex-wrap: wrap; margin-top: var(--space-2); }
 

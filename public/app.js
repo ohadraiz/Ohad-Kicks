@@ -1,21 +1,28 @@
-// פנדל הזהב – ממשק ומעבר בין מסכים.
-// שלב 2 (שלד): ניווט, בדיקת כינוי ודיאלוג יציאה.
-// מכניקת המשחק תתווסף בשלב 3, ו-Firebase בשלב 4.
+// פנדל הזהב – ממשק, מצבים ואירועים.
+// החישובים עצמם (תוצאה, ניקוד, שוער) נמצאים ב-game-logic.js.
+// Firebase יתווסף בשלב 4.
+
+import * as Logic from "./game-logic.js";
 
 const NICK_MIN = 2;
 const NICK_MAX = 16;
 const NICK_STORAGE_KEY = "golden-penalty:nickname";
+const RESULT_HOLD_MS = 1200;
+
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+const $ = (id) => document.getElementById(id);
 
 const screens = new Map(
   [...document.querySelectorAll("[data-screen]")].map((el) => [el.dataset.screen, el])
 );
 
-const announcer = document.getElementById("announcer");
+const announcer = $("announcer");
 
 const SCREEN_NAMES = {
   home: "מסך פתיחה",
   nickname: "בחירת כינוי",
-  game: "משחק",
+  game: "משחק. בעיטה 1 מתוך 10",
   summary: "סיכום הסבב",
   leaderboard: "לוח המובילים",
 };
@@ -25,7 +32,6 @@ let current = "home";
 /** מכריז הודעה למקריאי מסך. */
 function announce(text) {
   announcer.textContent = "";
-  // השהיה קצרה כדי שאותה הודעה תוכרז שוב
   requestAnimationFrame(() => { announcer.textContent = text; });
 }
 
@@ -33,6 +39,7 @@ function announce(text) {
 function showScreen(name, { initial = false } = {}) {
   const next = screens.get(name);
   if (!next) return;
+  if (current === "game" && name !== "game") stopRound();
   for (const [key, el] of screens) el.hidden = key !== name;
   current = name;
 
@@ -44,10 +51,9 @@ function showScreen(name, { initial = false } = {}) {
   }
 
   if (name === "nickname") prefillNickname();
-  if (name === "summary") fillSummary();
+  if (name === "game") startRound();
 }
 
-// כל כפתור עם data-go מעביר למסך המתאים
 document.addEventListener("click", (event) => {
   const btn = event.target.closest("[data-go]");
   if (!btn) return;
@@ -55,11 +61,10 @@ document.addEventListener("click", (event) => {
 });
 
 // ---------- כינוי ----------
-const nickForm = document.getElementById("nickname-form");
-const nickInput = document.getElementById("nickname-input");
-const nickError = document.getElementById("nickname-error");
+const nickForm = $("nickname-form");
+const nickInput = $("nickname-input");
+const nickError = $("nickname-error");
 
-/** בודק כינוי ומחזיר הודעת שגיאה, או null אם הוא תקין. */
 function validateNickname(raw) {
   const value = raw.trim();
   if (value.length === 0) return "צריך להקליד כינוי.";
@@ -110,30 +115,374 @@ nickForm.addEventListener("submit", (event) => {
   showScreen("game");
 });
 
-// ---------- יציאה באמצע סבב ----------
-const exitDialog = document.getElementById("exit-dialog");
+// ---------- גאומטריית הזירה (יחידות ה-viewBox של ה-SVG) ----------
+const arena = $("arena");
+const GOAL = { centerX: 200, lineY: 236, halfWidth: 139, height: 95 };
+const BALL_HOME = { x: 200, y: 440 };
+const TOUCH_AIM_OFFSET = 55; // בטלפון הסמן מעל האצבע, כדי שלא יוסתר
+const GRAB_RADIUS = 70;
 
-document.getElementById("exit-round").addEventListener("click", () => {
-  exitDialog.showModal();
+const toSvg = (p) => ({
+  x: GOAL.centerX + p.x * GOAL.halfWidth,
+  y: GOAL.lineY - p.y * GOAL.height,
 });
-document.getElementById("exit-cancel").addEventListener("click", () => {
-  exitDialog.close();
+const toGoal = (s) => ({
+  x: (s.x - GOAL.centerX) / GOAL.halfWidth,
+  y: (GOAL.lineY - s.y) / GOAL.height,
 });
-document.getElementById("exit-confirm").addEventListener("click", () => {
+
+const AIM_BOX = {
+  minX: toSvg({ x: -Logic.LIMITS.maxX, y: 0 }).x,
+  maxX: toSvg({ x: Logic.LIMITS.maxX, y: 0 }).x,
+  minY: toSvg({ x: 0, y: Logic.LIMITS.maxY }).y,
+  maxY: BALL_HOME.y,
+};
+// "אלכסון הזירה": מהכדור לפינה הרחוקה של אזור השחרור המותר
+const POWER_REFERENCE = Math.hypot(AIM_BOX.maxX - BALL_HOME.x, BALL_HOME.y - AIM_BOX.minY);
+
+function clientToSvg(event) {
+  const pt = arena.createSVGPoint();
+  pt.x = event.clientX;
+  pt.y = event.clientY;
+  return pt.matrixTransform(arena.getScreenCTM().inverse());
+}
+
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+
+// ---------- רכיבי המשחק ----------
+const ball = $("ball");
+const keeper = $("keeper");
+const aim = $("aim");
+const aimLine = $("aim-line");
+const aimTarget = $("aim-target");
+const power = $("power");
+const powerFill = $("power-fill");
+const powerValue = $("power-value");
+const statusText = $("game-status");
+const resultBox = $("result");
+const resultTitle = $("result-title");
+const resultPoints = $("result-points");
+const hudKick = $("hud-kick");
+const hudScore = $("hud-score");
+const hudStreak = $("hud-streak");
+
+const RESULT_TEXT = {
+  goal: { icon: "⚽", title: "גול!" },
+  save: { icon: "🧤", title: "השוער הציל!" },
+  post: { icon: "🥅", title: "עמוד!" },
+  miss: { icon: "↗", title: "החטאה!" },
+  weak: { icon: "↓", title: "חלש מדי" },
+};
+const LINE_LABEL = { goal: "גול", corner: "פינה", edge: "קצה", strength: "חוזק", streak: "רצף" };
+
+const STATUS = {
+  ready: "גרור מהכדור לכיוון השער ושחרר כדי לבעוט.",
+  aiming: "שחרר כדי לבעוט. גרירה ארוכה יותר = בעיטה חזקה יותר.",
+  flight: "הכדור באוויר…",
+};
+
+// ---------- מצב הסבב ----------
+let round = null;     // מצב מ-game-logic
+let phase = "idle";   // idle | ready | aiming | flight | result
+let matchId = null;
+let roundStartedAt = 0;
+let token = 0;        // מבטל אנימציות של סבב שהסתיים
+let drag = null;
+let lastStats = null;
+
+function startRound() {
+  token++;
+  round = Logic.newRound();
+  matchId = crypto.randomUUID();
+  roundStartedAt = performance.now();
+  lastStats = null;
+  resetPitch();
+  updateHud();
+  setPhase("ready");
+}
+
+function stopRound() {
+  token++;
+  phase = "idle";
+  drag = null;
+  aim.hidden = true;
+  arena.classList.remove("is-dragging");
+}
+
+function setPhase(next) {
+  phase = next;
+  if (STATUS[next]) statusText.textContent = STATUS[next];
+}
+
+function updateHud() {
+  hudKick.textContent = String(Math.min(round.kick + 1, Logic.KICKS_PER_ROUND));
+  hudScore.textContent = String(round.score);
+  hudStreak.textContent = String(round.streak);
+}
+
+function resetPitch() {
+  setBall(BALL_HOME, 1);
+  setKeeper(Logic.KEEPER.home, 0, "ready");
+  aim.hidden = true;
+  resultBox.hidden = true;
+  setPowerMeter(0);
+}
+
+function setBall(p, scale) {
+  ball.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${scale.toFixed(3)})`);
+}
+
+// מרכז הגוף של השוער נמצא 48 יחידות מעל כפות הרגליים (לפני הקטנה ל-0.82)
+const KEEPER_SCALE = 0.82;
+const KEEPER_BODY_OFFSET = 48;
+function setKeeper(pos, angle, pose) {
+  const c = toSvg(pos);
+  keeper.setAttribute(
+    "transform",
+    `translate(${c.x.toFixed(1)} ${c.y.toFixed(1)}) rotate(${angle.toFixed(1)}) scale(${KEEPER_SCALE}) translate(0 ${KEEPER_BODY_OFFSET})`
+  );
+  if (pose && keeper.dataset.pose !== pose) keeper.dataset.pose = pose;
+}
+
+/** זווית הגוף בצלילה: נמוכה כמעט שוכבת, גבוהה באלכסון, מרכז בלי סיבוב. */
+function diveAngle(dive, progress) {
+  if (dive.side === "center") return 0;
+  const max = dive.key.endsWith("low") ? 78 : 55;
+  return (dive.side === "left" ? -1 : 1) * max * progress;
+}
+
+function setPowerMeter(value) {
+  const pct = Math.round(value * 100);
+  powerFill.style.width = `${pct}%`;
+  powerValue.textContent = `${pct}%`;
+  power.classList.toggle("is-strong", Logic.isStrong(value));
+}
+
+// ---------- גרירה ----------
+function aimFromEvent(event) {
+  const p = clientToSvg(event);
+  const offset = event.pointerType === "mouse" ? 0 : TOUCH_AIM_OFFSET;
+  return {
+    x: clamp(p.x, AIM_BOX.minX, AIM_BOX.maxX),
+    y: clamp(p.y - offset, AIM_BOX.minY, AIM_BOX.maxY),
+  };
+}
+
+function powerFor(aimPoint) {
+  return Logic.powerFromDrag(aimPoint.x - BALL_HOME.x, aimPoint.y - BALL_HOME.y, POWER_REFERENCE);
+}
+
+function drawAim(aimPoint) {
+  aim.hidden = false;
+  aimLine.setAttribute("d", `M${BALL_HOME.x} ${BALL_HOME.y} L${aimPoint.x.toFixed(1)} ${aimPoint.y.toFixed(1)}`);
+  aimTarget.setAttribute("cx", aimPoint.x.toFixed(1));
+  aimTarget.setAttribute("cy", aimPoint.y.toFixed(1));
+  setPowerMeter(powerFor(aimPoint));
+}
+
+arena.addEventListener("pointerdown", (event) => {
+  if (phase !== "ready" || !event.isPrimary) return;
+  const p = clientToSvg(event);
+  if (Math.hypot(p.x - BALL_HOME.x, p.y - BALL_HOME.y) > GRAB_RADIUS) return;
+  event.preventDefault();
+  arena.setPointerCapture(event.pointerId);
+  drag = { pointerId: event.pointerId, aim: { ...BALL_HOME } };
+  arena.classList.add("is-dragging");
+  setPhase("aiming");
+  drawAim(drag.aim);
+});
+
+arena.addEventListener("pointermove", (event) => {
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  drag.aim = aimFromEvent(event);
+  drawAim(drag.aim);
+});
+
+arena.addEventListener("pointerup", (event) => {
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  const aimPoint = aimFromEvent(event);
+  endDrag();
+  kick(aimPoint);
+});
+
+arena.addEventListener("pointercancel", () => {
+  if (!drag) return;
+  endDrag();
+  setPowerMeter(0);
+  setPhase("ready");
+});
+
+function endDrag() {
+  drag = null;
+  aim.hidden = true;
+  arena.classList.remove("is-dragging");
+}
+
+// ---------- בעיטה ----------
+function vibrate(pattern) {
+  if (reducedMotion.matches || !navigator.vibrate) return;
+  try { navigator.vibrate(pattern); } catch { /* לא נתמך */ }
+}
+
+function kick(aimPoint) {
+  const kickPower = powerFor(aimPoint);
+  const target = toGoal(aimPoint);
+  const kickNumber = round.kick + 1;
+  const dive = Logic.chooseDive(kickNumber, round.sides);
+  const result = Logic.resolveKick({ target, power: kickPower, dive });
+  const scored = Logic.scoreKick({
+    outcome: result.outcome,
+    point: result.point,
+    power: kickPower,
+    streakBefore: round.streak,
+  });
+
+  setPhase("flight");
+  vibrate(15);
+  const myToken = token;
+  animateKick({ result, dive, kickPower }).then(() => {
+    if (myToken !== token) return;
+    round = Logic.applyKick(round, { outcome: result.outcome, point: result.point, ...scored });
+    showResult(result.outcome, scored);
+    if (result.outcome === Logic.OUTCOME.goal) vibrate([40, 60, 40]);
+    setTimeout(() => {
+      if (myToken !== token) return;
+      if (Logic.isRoundOver(round)) {
+        finishRound();
+      } else {
+        resetPitch();
+        updateHud();
+        setPhase("ready");
+      }
+    }, RESULT_HOLD_MS);
+  });
+}
+
+const easeOut = (t) => 1 - (1 - t) * (1 - t);
+
+/** מעוף הכדור ותנועת השוער. השוער מצויר לפי אותה פונקציה שקבעה את התוצאה. */
+function animateKick({ result, dive, kickPower }) {
+  const flightMs = result.flightMs;
+  const weak = result.outcome === Logic.OUTCOME.weak;
+  const end = weak
+    ? {
+        x: BALL_HOME.x + (toSvg(result.point).x - BALL_HOME.x) * 0.45,
+        y: BALL_HOME.y + (toSvg(result.point).y - BALL_HOME.y) * 0.45,
+      }
+    : toSvg(result.point);
+  const endScale = weak ? 0.85 : 0.55;
+  const arc = weak ? 0 : 10 + 18 * kickPower;
+  const duration = reducedMotion.matches ? 0 : flightMs;
+  const myToken = token;
+
+  return new Promise((resolve) => {
+    const startAt = performance.now();
+    function frame(now) {
+      if (myToken !== token) return resolve();
+      const elapsed = duration === 0 ? flightMs : Math.min(now - startAt, duration);
+      const t = duration === 0 ? 1 : elapsed / duration;
+      const e = easeOut(t);
+      setBall(
+        { x: BALL_HOME.x + (end.x - BALL_HOME.x) * e, y: BALL_HOME.y + (end.y - BALL_HOME.y) * e - Math.sin(Math.PI * t) * arc },
+        1 + (endScale - 1) * e
+      );
+      const k = Logic.keeperPositionAt(dive, elapsed);
+      setKeeper(k, diveAngle(dive, k.progress), k.progress > 0 ? "reach" : "ready");
+      if (t < 1) requestAnimationFrame(frame);
+      else {
+        afterImpact(result, end);
+        resolve();
+      }
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+/** מה קורה מיד אחרי ההגעה: כדור שנהדף, ותגובת השוער. */
+function afterImpact(result, end) {
+  const k = result.keeper;
+  switch (result.outcome) {
+    case Logic.OUTCOME.save:
+      setBall({ x: end.x, y: GOAL.lineY + 14 }, 0.6);
+      setKeeper({ x: k.x, y: Logic.KEEPER.home.y }, 0, "clap");
+      break;
+    case Logic.OUTCOME.post:
+      setBall({ x: end.x + (BALL_HOME.x - end.x) * 0.18, y: end.y + 40 }, 0.62);
+      break;
+    case Logic.OUTCOME.goal:
+      setKeeper({ x: k.x, y: Logic.KEEPER.home.y }, 0, "head");
+      break;
+    default:
+      break;
+  }
+}
+
+function showResult(outcome, scored) {
+  const text = RESULT_TEXT[outcome];
+  resultTitle.textContent = `${text.icon} ${text.title}`;
+  resultPoints.replaceChildren();
+  const lines = scored.lines.length ? scored.lines : [{ key: null, points: 0 }];
+  for (const line of lines) {
+    const li = document.createElement("li");
+    const label = document.createElement("span");
+    const value = document.createElement("bdi");
+    if (line.key) {
+      label.textContent = LINE_LABEL[line.key];
+      value.textContent = line.key === "goal" ? String(line.points) : `+${line.points}`;
+    } else {
+      label.textContent = "נקודות";
+      value.textContent = "0";
+    }
+    li.append(label, value);
+    resultPoints.append(li);
+  }
+  resultBox.classList.toggle("is-goal", outcome === Logic.OUTCOME.goal);
+  resultBox.classList.toggle("is-fail", outcome !== Logic.OUTCOME.goal);
+  resultBox.hidden = false;
+
+  hudScore.textContent = String(round.score);
+  hudStreak.textContent = String(round.streak);
+  setPhase("result");
+  statusText.textContent = Logic.isRoundOver(round) ? "זו הייתה הבעיטה האחרונה." : "עוד רגע הבעיטה הבאה.";
+
+  const spoken = scored.lines.map((l) => `${LINE_LABEL[l.key]} ${l.points}`).join(", ");
+  announce(`${text.title} ${spoken || "0 נקודות"}. סך הכול ${round.score}.`);
+}
+
+function finishRound() {
+  lastStats = Logic.roundStats(round, performance.now() - roundStartedAt);
+  stopRound();
+  fillSummary();
+  showScreen("summary");
+}
+
+// ---------- יציאה באמצע סבב ----------
+const exitDialog = $("exit-dialog");
+
+$("exit-round").addEventListener("click", () => exitDialog.showModal());
+$("exit-cancel").addEventListener("click", () => exitDialog.close());
+$("exit-confirm").addEventListener("click", () => {
   exitDialog.close();
   showScreen("home");
 });
 
 // ---------- סיכום ----------
 function fillSummary() {
-  document.getElementById("sum-nickname").textContent = nickInput.value.trim() || "—";
-  document.getElementById("save-status").textContent = "";
+  const s = lastStats;
+  if (!s) return;
+  $("sum-score").textContent = String(s.score);
+  $("sum-goals").textContent = String(s.goals);
+  $("sum-on-target").textContent = String(s.shotsOnTarget);
+  $("sum-accuracy").textContent = String(s.accuracy);
+  $("sum-streak").textContent = String(s.bestStreak);
+  $("sum-duration").textContent = String(s.durationSec);
+  $("sum-nickname").textContent = nickInput.value.trim() || "—";
+  $("save-status").textContent = "";
 }
 
-document.getElementById("save-score").addEventListener("click", () => {
-  // שלב 4: שמירה אמיתית ב-Firestore. עד אז לא מציגים "נשמר".
-  document.getElementById("save-status").textContent =
-    "השמירה עדיין לא מחוברת לשרת, ולכן התוצאה לא נשמרה.";
+$("save-score").addEventListener("click", () => {
+  // שלב 4: שמירה אמיתית ב-Firestore עם matchId. עד אז לא מציגים "נשמר".
+  $("save-status").textContent = "השמירה עדיין לא מחוברת לשרת, ולכן התוצאה לא נשמרה.";
 });
 
 showScreen(current, { initial: true });
