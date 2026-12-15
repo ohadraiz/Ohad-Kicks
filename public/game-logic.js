@@ -29,14 +29,16 @@ export const KEEPER = {
     "right-high": { x: 0.88, y: 0.82 },
     center: { x: 0, y: 0.55 },
     // ניחוש מוקדם: השוער עומד מראש באמצע הצד ומגיע לשתי הפינות שבו
-    "left-guess": { x: -0.86, y: 0.5 },
-    "right-guess": { x: 0.86, y: 0.5 },
+    "left-guess": { x: -0.86, y: 0.35 },
+    "right-guess": { x: 0.86, y: 0.35 },
   },
   diveMs: 300,
   reach: { rx: 0.32, ry: 0.38 },
   // "ניחוש מוקדם": לפעמים השוער בוחר צד מראש, זז כמעט מיד ומכסה את כל הצד
   anticipationMs: 100,
-  guessReach: { rx: 0.3, ry: 0.56 },
+  guessReach: { rx: 0.3, ry: 0.45 },
+  // מחקרים: רוב הבעיטות נמוכות, ושוערים מצילים נמוך הרבה יותר מגבוה
+  lowDiveChance: 0.65,
 };
 
 export const OUTCOME = { goal: "goal", save: "save", miss: "miss", post: "post", weak: "weak" };
@@ -72,9 +74,10 @@ export function sideOf(x) {
 
 /** זמן תגובה ומשקלים לפי מספר הבעיטה (1–10). */
 export function keeperProfile(kickNumber) {
-  if (kickNumber <= 3) return { reactionMs: 420, anticipation: 0.3, weights: { center: 0.4, left: 0.3, right: 0.3 } };
-  if (kickNumber <= 7) return { reactionMs: 300, anticipation: 0.45, weights: { center: 0.34, left: 0.33, right: 0.33 } };
-  return { reactionMs: 210, anticipation: 0.55, weights: { center: 0.34, left: 0.33, right: 0.33 }, habitReader: true };
+  // מחקר Bar-Eli (2007): שוערים צוללים לצד ב-94% מהפנדלים ונשארים במרכז רק ב-6%
+  if (kickNumber <= 3) return { reactionMs: 420, anticipation: 0.3, weights: { center: 0.2, left: 0.4, right: 0.4 } };
+  if (kickNumber <= 7) return { reactionMs: 300, anticipation: 0.4, weights: { center: 0.14, left: 0.43, right: 0.43 } };
+  return { reactionMs: 210, anticipation: 0.5, weights: { center: 0.14, left: 0.43, right: 0.43 }, habitReader: true };
 }
 
 /** הצד שחזר לפחות פעמיים ב-3 הבעיטות האחרונות (שמאל או ימין), או null. */
@@ -110,7 +113,7 @@ export function chooseDive(kickNumber, previousSides = [], rand = Math.random) {
     return { side: guessSide, key, target: KEEPER.targets[key], reactionMs: KEEPER.anticipationMs, guessed: true };
   }
   if (!side) side = pickWeighted(profile.weights, rand());
-  const height = side === "center" ? "" : rand() < 0.5 ? "-low" : "-high";
+  const height = side === "center" ? "" : rand() < KEEPER.lowDiveChance ? "-low" : "-high";
   const key = side === "center" ? "center" : side + height;
   return { side, key, target: KEEPER.targets[key], reactionMs: profile.reactionMs, guessed: false };
 }

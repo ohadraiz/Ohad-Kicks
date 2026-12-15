@@ -298,18 +298,44 @@
           <rect width="400" height="520" fill="url(#g-vignette)" pointer-events="none"/>
 
           <!-- צל הכדור על הדשא -->
-          <!-- משיכה אחורה: גומייה מהכדור לאצבע וטבעת עוצמה סביב הכדור -->
-          <g class="pull" id="pull" hidden>
-            <line id="pull-band" x1="200" y1="440" x2="200" y2="440" stroke="#F4F7FB" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/>
-            <circle cx="200" cy="440" r="28" fill="none" stroke="#06101F" stroke-opacity="0.45" stroke-width="6"/>
-            <circle id="pull-ring" cx="200" cy="440" r="28" fill="none" stroke="#F2B632" stroke-width="6"
-                    stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 200 440)"/>
+          <!-- הבועט, מבט מאחור. נקודת הייחוס היא בין כפות הרגליים -->
+          <g class="kicker" id="kicker" transform="translate(132 505)" aria-hidden="true" pointer-events="none">
+            <ellipse cx="0" cy="2" rx="24" ry="6" fill="#000" fill-opacity="0.3"/>
+            <!-- רגל עומדת -->
+            <rect x="-13" y="-40" width="10" height="26" rx="4" fill="#B57A4E"/>
+            <rect x="-13.5" y="-20" width="11" height="15" rx="3" fill="#1A2440"/>
+            <ellipse cx="-8" cy="-3" rx="8" ry="4.5" fill="#0E1A33"/>
+            <!-- רגל בועטת: מסתובבת סביב הירך -->
+            <g id="kicker-leg">
+              <rect x="3" y="-40" width="10" height="26" rx="4" fill="#B57A4E"/>
+              <rect x="2.5" y="-20" width="11" height="15" rx="3" fill="#1A2440"/>
+              <ellipse cx="8" cy="-3" rx="8" ry="4.5" fill="#0E1A33"/>
+            </g>
+            <!-- מכנסיים, חולצה עם מספר, ידיים וראש מאחור -->
+            <path d="M-17 -56 H17 L16 -38 H2 L0 -42 L-2 -38 H-16 Z" fill="#1A2440"/>
+            <rect x="-24" y="-90" width="9" height="30" rx="4.5" fill="#D9E1EC" transform="rotate(12 -19 -88)"/>
+            <rect x="15" y="-90" width="9" height="30" rx="4.5" fill="#D9E1EC" transform="rotate(-12 19 -88)"/>
+            <circle cx="-25" cy="-60" r="4.5" fill="#B57A4E"/>
+            <circle cx="25" cy="-60" r="4.5" fill="#B57A4E"/>
+            <path d="M-17 -88 Q0 -95 17 -88 L18 -55 H-18 Z" fill="#F4F7FB"/>
+            <path d="M-18 -60 H18 V-55 H-18 Z" fill="#D9E1EC"/>
+            <text x="0" y="-62" text-anchor="middle" class="kicker-number" fill="#1A2440">10</text>
+            <rect x="-4" y="-97" width="8" height="8" fill="#9C6A43"/>
+            <circle cx="0" cy="-104" r="10" fill="#2A1C14"/>
           </g>
 
-          <ellipse id="ball-shadow" cx="200" cy="458" rx="18" ry="5" fill="#000" fill-opacity="0.35"/>
+          <!-- משיכה אחורה: גומייה מהכדור לאצבע וטבעת עוצמה סביב הכדור -->
+          <g class="pull" id="pull" hidden>
+            <line id="pull-band" x1="200" y1="415" x2="200" y2="415" stroke="#F4F7FB" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="200" cy="415" r="28" fill="none" stroke="#06101F" stroke-opacity="0.45" stroke-width="6"/>
+            <circle id="pull-ring" cx="200" cy="415" r="28" fill="none" stroke="#F2B632" stroke-width="6"
+                    stroke-linecap="round" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90 200 415)"/>
+          </g>
+
+          <ellipse id="ball-shadow" cx="200" cy="433" rx="18" ry="5" fill="#000" fill-opacity="0.35"/>
 
           <!-- כדור -->
-          <g class="ball" id="ball" transform="translate(200 440)">
+          <g class="ball" id="ball" transform="translate(200 415)">
             <circle r="20" fill="url(#g-ball)"/>
             <g clip-path="url(#clip-ball)" fill="#1B2030">
               <use href="#pent" transform="scale(1.08)"/>

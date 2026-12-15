@@ -373,10 +373,10 @@ h1, h2 { margin: 0; font-weight: 700; }
   container-type: size;
 }
 
-/* הזירה ממלאת את כל המקום הפנוי. ה-SVG חותך מעט מהיציע בצדדים או
-   מלמעלה ולמטה (slice), והיחס מוגבל כדי שהשער והכדור תמיד יישארו בתמונה. */
+/* הזירה ממלאת את כל המקום הפנוי. ה-SVG חותך מעט מהיציע בצדדים (slice),
+   ולעולם לא למטה: כך משיכה מלאה של הכדור תמיד נשארת בתוך הזירה. */
 .arena {
-  width: min(100cqw, 100cqh * 0.87);
+  width: min(100cqw, 100cqh * 0.77);
   height: min(100cqh, 100cqw * 1.6);
   display: block;
   border-radius: 12px;
@@ -388,6 +388,7 @@ h1, h2 { margin: 0; font-weight: 700; }
 
 /* הקהל שקט יותר מהשוער: עמום, כדי שהשוער הכתום יבלוט */
 #crowd { opacity: 0.72; }
+.kicker-number { font-family: var(--font-display); font-size: 22px; }
 
 .keeper-number {
   font-family: var(--font-display);

@@ -65,26 +65,30 @@ test("השוער נע מהעמידה ליעד רק אחרי זמן התגובה"
 
 test("פרופיל השוער לפי מספר בעיטה", () => {
   assert.equal(L.keeperProfile(1).reactionMs, 420);
-  assert.equal(L.keeperProfile(3).weights.center, 0.4);
+  // לפי Bar-Eli (2007) שוערים כמעט תמיד צוללים לצד
+  assert.equal(L.keeperProfile(3).weights.center, 0.2);
   assert.equal(L.keeperProfile(2).anticipation, 0.3);
-  assert.equal(L.keeperProfile(6).anticipation, 0.45);
-  assert.equal(L.keeperProfile(9).anticipation, 0.55);
+  assert.equal(L.keeperProfile(6).anticipation, 0.4);
+  assert.equal(L.keeperProfile(9).anticipation, 0.5);
   assert.equal(L.keeperProfile(4).reactionMs, 300);
-  assert.equal(L.keeperProfile(7).weights.left, 0.33);
+  assert.equal(L.keeperProfile(7).weights.left, 0.43);
   assert.equal(L.keeperProfile(8).reactionMs, 210);
   assert.equal(L.keeperProfile(10).habitReader, true);
 });
 
 test("בחירת צד לפי משקלים", () => {
   // הערך הראשון (0.99) אומר "בלי ניחוש מוקדם"
-  assert.equal(L.chooseDive(1, [], seq(0.99, 0.39)).side, "center");
-  assert.equal(L.chooseDive(1, [], seq(0.99, 0.4, 0.1)).side, "left");
+  assert.equal(L.chooseDive(1, [], seq(0.99, 0.19)).side, "center");
+  assert.equal(L.chooseDive(1, [], seq(0.99, 0.2, 0.1)).side, "left");
   assert.equal(L.chooseDive(1, [], seq(0.99, 0.8, 0.9)).key, "right-high");
-  assert.equal(L.chooseDive(5, [], seq(0.99, 0.33)).side, "center");
-  assert.equal(L.chooseDive(5, [], seq(0.99, 0.34, 0.1)).key, "left-low");
+  assert.equal(L.chooseDive(5, [], seq(0.99, 0.13)).side, "center");
+  assert.equal(L.chooseDive(5, [], seq(0.99, 0.14, 0.1)).key, "left-low");
+  // גובה: 65% נמוך
+  assert.equal(L.chooseDive(5, [], seq(0.99, 0.5, 0.64)).key, "left-low");
+  assert.equal(L.chooseDive(5, [], seq(0.99, 0.5, 0.65)).key, "left-high");
 });
 
-test("ניחוש מוקדם: צד אקראי, זמן תגובה קצר, מכסה את כל הצד", () => {
+test("ניחוש מוקדם: צד אקראי, זמן תגובה קצר", () => {
   // בבעיטה 1 הסיכוי 30%: 0.29 מנחש, 0.3 לא
   const g = L.chooseDive(1, [], seq(0.29, 0.5)); // 0.5 → ימין
   assert.equal(g.guessed, true);
@@ -92,9 +96,10 @@ test("ניחוש מוקדם: צד אקראי, זמן תגובה קצר, מכסה
   assert.equal(g.reactionMs, L.KEEPER.anticipationMs);
   assert.equal(L.chooseDive(1, [], seq(0.3, 0.39)).guessed, false);
   assert.equal(L.chooseDive(1, [], seq(0.1, 0.49)).side, "left");
-  // ניחוש נכון מציל את שתי הפינות באותו צד, גם בבעיטה הכי חזקה
-  assert.equal(L.resolveKick({ target: { x: 0.92, y: 0.9 }, power: 1, dive: g }).outcome, "save");
+  // ניחוש נכון מציל נמוך ובאמצע הגובה, אבל הפינה העליונה נשארת פתוחה (כמו במחקרים)
   assert.equal(L.resolveKick({ target: { x: 0.92, y: 0.1 }, power: 1, dive: g }).outcome, "save");
+  assert.equal(L.resolveKick({ target: { x: 0.85, y: 0.6 }, power: 1, dive: g }).outcome, "save");
+  assert.equal(L.resolveKick({ target: { x: 0.9, y: 0.88 }, power: 1, dive: g }).outcome, "goal");
   // ניחוש לצד הלא נכון משאיר את השער פתוח
   assert.equal(L.resolveKick({ target: { x: -0.92, y: 0.9 }, power: 1, dive: g }).outcome, "goal");
   // ובמרכז השער הוא לא עוצר

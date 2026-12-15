@@ -132,9 +132,9 @@ nickForm.addEventListener("submit", (event) => {
 // ---------- גאומטריית הזירה (יחידות ה-viewBox של ה-SVG) ----------
 const arena = $("arena");
 const GOAL = { centerX: 200, lineY: 236, halfWidth: 139, height: 95 };
-const BALL_HOME = { x: 200, y: 440 };
+const BALL_HOME = { x: 200, y: 415 };
 // משיכה אחורה: מרחק המשיכה (ביחידות SVG) שנותן עוצמה מלאה
-const MAX_PULL = 120;
+const MAX_PULL = 90;
 const GRAB_RADIUS = 70;
 
 const toSvg = (p) => ({
@@ -249,6 +249,7 @@ function updateHud() {
 
 function resetPitch() {
   setBall(BALL_HOME, 1);
+  setKicker(0);
   setKeeper(Logic.KEEPER.home, 0, "ready");
   showAim(false);
   showPull(false);
@@ -258,9 +259,46 @@ function resetPitch() {
 
 const ballShadow = $("ball-shadow");
 
+// ---------- הבועט ----------
+const kicker = $("kicker");
+const kickerLeg = $("kicker-leg");
+const KICKER_HOME = { x: 132, y: 505 };
+const KICKER_PLANT = { x: 163, y: 452 }; // רגל העמידה ליד הכדור
+const KICKER_RUN_MS = 220;
+
+/** run: 0 בעמידה, 1 ליד הכדור. lean: הישענות לאחור בזמן משיכה (0–1). swing: הנפת הרגל. */
+function setKicker(run, lean = 0, swing = 0) {
+  const x = KICKER_HOME.x + (KICKER_PLANT.x - KICKER_HOME.x) * run - 6 * lean;
+  const y = KICKER_HOME.y + (KICKER_PLANT.y - KICKER_HOME.y) * run + 5 * lean;
+  const scale = 1 - 0.12 * run;
+  kicker.setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale.toFixed(3)}) rotate(${(-8 * lean).toFixed(1)})`);
+  // הרגל נמשכת אחורה עם העוצמה ונזרקת קדימה בבעיטה
+  kickerLeg.setAttribute("transform", `rotate(${(28 * lean - 50 * swing).toFixed(1)} 8 -40)`);
+}
+
+/** ריצה קצרה לכדור והנפת רגל, במקביל לתחילת מעוף הכדור. */
+function animateKicker() {
+  if (reducedMotion.matches) {
+    setKicker(1, 0, 1);
+    return;
+  }
+  const myToken = token;
+  const startAt = performance.now();
+  function frame(now) {
+    if (myToken !== token) return;
+    const t = Math.min(1, (now - startAt) / KICKER_RUN_MS);
+    setKicker(easeOut(t), 0, Math.max(0, (t - 0.5) / 0.5));
+    if (t < 1) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
 /** groundY: איפה הכדור היה על הדשא בלי הקשת, כדי שהצל יישאר על הקרקע. */
-function setBall(p, scale, groundY = p.y) {
-  ball.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${scale.toFixed(3)})`);
+function setBall(p, scale, groundY = p.y, spin = 0) {
+  ball.setAttribute(
+    "transform",
+    `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${scale.toFixed(3)}) rotate(${spin.toFixed(0)})`
+  );
   const lift = Math.max(0, groundY - p.y);
   ballShadow.setAttribute("cx", p.x.toFixed(1));
   ballShadow.setAttribute("cy", (groundY + 18 * scale).toFixed(1));
@@ -358,6 +396,7 @@ const showPull = (visible) => pullGroup.toggleAttribute("hidden", !visible);
 /** החיווי על הכדור: טבעת עוצמה, ובמשיכה גם גומייה לאצבע (לא ברמה הקשה). */
 function drawPull(value, finger = null) {
   showPull(true);
+  setKicker(0, value);
   pullRing.setAttribute("stroke-dasharray", `${Math.round(value * 100)} 100`);
   const end = finger && !hardMode ? finger : BALL_HOME;
   pullBand.setAttribute("x2", end.x.toFixed(1));
@@ -428,6 +467,7 @@ function endDrag() {
   drag = null;
   showAim(false);
   showPull(false);
+  setKicker(0);
   arena.classList.remove("is-dragging");
 }
 
@@ -481,6 +521,7 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     showAim(false);
     showPull(false);
+    setKicker(0);
     setPowerMeter(0);
     setPhase("ready");
   }
@@ -506,6 +547,7 @@ function kick(aimPoint) {
   });
 
   setPhase("flight");
+  animateKicker();
   // ברמה הקשה מראים את המסלול רק עכשיו, אחרי הבעיטה
   if (hardMode) drawAim(aimPoint, { reveal: true });
   vibrate(15);
@@ -563,8 +605,8 @@ function animateKick({ result, dive, kickPower }) {
       setKeeper(k, diveAngle(dive, k.progress), k.progress > 0 ? "reach" : "ready");
       if (t < 1) requestAnimationFrame(frame);
       else {
-        afterImpact(result, end);
-        resolve();
+        // בפגיעה במסגרת מחכים שהכדור יתגלגל חזרה, ורק אז מציגים את התוצאה
+        afterImpact(result, end).then(resolve);
       }
     }
     requestAnimationFrame(frame);
@@ -574,13 +616,11 @@ function animateKick({ result, dive, kickPower }) {
 /** מה קורה מיד אחרי ההגעה: כדור שנהדף, ותגובת השוער. */
 function afterImpact(result, end) {
   const k = result.keeper;
+  if (result.outcome === Logic.OUTCOME.post) return reboundFromFrame(end, result.point);
   switch (result.outcome) {
     case Logic.OUTCOME.save:
       setBall({ x: end.x, y: GOAL.lineY + 14 }, 0.6);
       setKeeper({ x: k.x, y: Logic.KEEPER.home.y }, 0, "clap");
-      break;
-    case Logic.OUTCOME.post:
-      setBall({ x: end.x + (BALL_HOME.x - end.x) * 0.18, y: end.y + 40 }, 0.62);
       break;
     case Logic.OUTCOME.goal:
       setKeeper({ x: k.x, y: Logic.KEEPER.home.y }, 0, "head");
@@ -588,6 +628,41 @@ function afterImpact(result, end) {
     default:
       break;
   }
+  return Promise.resolve();
+}
+
+/**
+ * פגיעה בעמוד או במשקוף: הכדור נופל לדשא, קופץ קצת ומתגלגל חזרה לכיוון הבועט.
+ * מהעמוד הוא נהדף פנימה, מהמשקוף הוא יורד כמעט ישר.
+ */
+const REBOUND_MS = 1000;
+function reboundFromFrame(end, point) {
+  const hitBar = Math.abs(point.y - 1) <= Logic.FRAME_MARGIN + 1e-9 && Math.abs(point.x) < 1 - Logic.FRAME_MARGIN;
+  const groundStart = GOAL.lineY + 6;
+  const stop = {
+    x: hitBar ? end.x + (BALL_HOME.x - end.x) * 0.15 : end.x + (BALL_HOME.x - end.x) * 0.35,
+    y: GOAL.lineY + 152, // מתחת לחלון התוצאה, כמעט חזרה לבועט
+  };
+  const startHeight = groundStart - end.y;
+  if (reducedMotion.matches) {
+    setBall(stop, 0.92, stop.y);
+    return Promise.resolve();
+  }
+  const myToken = token;
+  const startAt = performance.now();
+  return new Promise((resolve) => requestAnimationFrame(function frame(now) {
+    if (myToken !== token) return resolve();
+    const t = Math.min(1, (now - startAt) / REBOUND_MS);
+    const roll = easeOut(t);
+    const groundY = groundStart + (stop.y - groundStart) * roll;
+    // נפילה מהגובה של המסגרת, ואחריה קפיצה קטנה שהולכת ודועכת
+    const fall = startHeight * Math.max(0, 1 - t / 0.3) ** 2;
+    const bounce = t > 0.3 ? 14 * Math.abs(Math.sin(((t - 0.3) / 0.7) * Math.PI * 2)) * (1 - t) : 0;
+    const x = end.x + (stop.x - end.x) * roll;
+    setBall({ x, y: groundY - fall - bounce }, 0.55 + 0.37 * roll, groundY, -720 * roll);
+    if (t < 1) requestAnimationFrame(frame);
+    else resolve();
+  }));
 }
 
 function showResult(outcome, scored) {
