@@ -167,7 +167,7 @@ h1, h2 { margin: 0; font-weight: 700; }
 .btn:disabled { cursor: not-allowed; opacity: 0.55; }
 
 .btn-primary {
-  background: var(--gold);
+  background: var(--chalk);
   color: var(--night);
   font-weight: 700;
 }
@@ -306,10 +306,10 @@ h1, h2 { margin: 0; font-weight: 700; }
 .screen-game {
   width: min(100%, 40rem);
   height: 100dvh;
-  padding: var(--space-3) var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-2) var(--space-3);
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 /* לוח התוצאות: הפריט הבולט היחיד */
@@ -354,12 +354,14 @@ h1, h2 { margin: 0; font-weight: 700; }
   display: flex;
   align-items: center;
   justify-content: center;
+  container-type: size;
 }
 
+/* הזירה ממלאת את כל המקום הפנוי. ה-SVG חותך מעט מהיציע בצדדים או
+   מלמעלה ולמטה (slice), והיחס מוגבל כדי שהשער והכדור תמיד יישארו בתמונה. */
 .arena {
-  width: 100%;
-  height: 100%;
-  max-height: 100%;
+  width: min(100cqw, 100cqh * 0.87);
+  height: min(100cqh, 100cqw * 1.6);
   display: block;
   border-radius: 12px;
   touch-action: none;           /* בלי גלילה בזמן גרירה */
@@ -367,10 +369,6 @@ h1, h2 { margin: 0; font-weight: 700; }
   -webkit-user-select: none;
 }
 
-.board-text text {
-  font-family: var(--font-display);
-  font-size: 17px;
-}
 
 /* הקהל שקט יותר מהשוער: עמום, כדי שהשוער הכתום יבלוט */
 #crowd { opacity: 0.72; }
@@ -458,23 +456,13 @@ h1, h2 { margin: 0; font-weight: 700; }
   border-radius: 999px;
   overflow: hidden;
 }
-/* אזור הבעיטה החזקה: 65%–90% */
-.power-zone {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 65%;
-  width: 25%;
-  background: rgba(242, 182, 50, 0.22);
-  border-inline: 1px solid rgba(242, 182, 50, 0.7);
-}
 .power-fill {
   position: relative;
   display: block;
   height: 100%;
   width: 0%;
-  background: var(--chalk-muted);
+  background: var(--chalk);
 }
-.power.is-strong .power-fill { background: var(--gold); }
 .power-value {
   min-width: 3.2em;
   text-align: end;
@@ -482,11 +470,11 @@ h1, h2 { margin: 0; font-weight: 700; }
   direction: ltr;
   unicode-bidi: isolate;
 }
-.power.is-strong .power-value { color: var(--gold); font-weight: 500; }
 
+/* גובה קבוע לשתי שורות: כשהטקסט משתנה בזמן גרירה, הזירה לא זזה ולא משנה גודל */
 .game-status {
   margin: 0 auto;
-  min-height: 1.55em;
+  min-height: 3.1em;
   font-size: 1.125rem;
   font-weight: 500;
   color: var(--chalk);

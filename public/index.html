@@ -28,7 +28,7 @@
       <div class="panel home-panel">
         <h2 class="panel-title">איך משחקים</h2>
         <p>גוררים מהכדור לכיוון השער ומשחררים כדי לבעוט. ככל שהגרירה ארוכה יותר, הבעיטה חזקה יותר.</p>
-        <p>בסבב יש 10 בעיטות, והשוער משתפר ככל שהסבב מתקדם. בעיטה לפינה שווה יותר.</p>
+        <p>בסבב יש 10 בעיטות, והשוער משתפר ככל שהסבב מתקדם. לפעמים הוא מנחש צד מראש, אז כדאי לגוון. בעיטה לפינה שווה יותר.</p>
 
         <details class="scoring">
           <summary>איך מחשבים נקודות?</summary>
@@ -38,7 +38,6 @@
               <tr><th scope="row">גול</th><td>100</td></tr>
               <tr><th scope="row">גול לפינה</th><td>30+</td></tr>
               <tr><th scope="row">גול לקצה השער</th><td>15+</td></tr>
-              <tr><th scope="row">בעיטה חזקה ומדויקת</th><td>10+</td></tr>
               <tr><th scope="row">רצף גולים, מהגול השלישי</th><td>עד 30+</td></tr>
             </tbody>
           </table>
@@ -100,7 +99,7 @@
 
       <div class="arena-wrap">
         <svg class="arena" id="arena" viewBox="0 0 400 520" role="img"
-             aria-labelledby="arena-title" preserveAspectRatio="xMidYMid meet">
+             aria-labelledby="arena-title" preserveAspectRatio="xMidYMid slice">
           <title id="arena-title">שער עם שוער בכתום, וכדור על נקודת הפנדל</title>
           <defs>
             <linearGradient id="g-stands" x1="0" y1="0" x2="0" y2="1">
@@ -181,10 +180,6 @@
           <g class="board">
             <rect y="196" width="400" height="30" fill="url(#g-board)"/>
             <rect y="196" width="400" height="2" fill="#F2B632" fill-opacity="0.85"/>
-            <g class="board-text" fill="#F2B632" fill-opacity="0.9">
-              <text x="28" y="216" text-anchor="middle">פנדל הזהב</text>
-              <text x="372" y="216" text-anchor="middle">פנדל הזהב</text>
-            </g>
             <rect y="226" width="400" height="10" fill="#1D5A36"/>
           </g>
 
@@ -331,7 +326,6 @@
         <div class="power" id="power" aria-hidden="true">
           <span class="power-label">עוצמה</span>
           <span class="power-track">
-            <span class="power-zone" title="אזור הבעיטה החזקה"></span>
             <span class="power-fill" id="power-fill"></span>
           </span>
           <span class="power-value" id="power-value">0%</span>

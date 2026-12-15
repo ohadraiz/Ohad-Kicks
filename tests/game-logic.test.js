@@ -6,13 +6,9 @@ import * as L from "../public/game-logic.js";
 const seq = (...values) => { let i = 0; return () => values[i++ % values.length]; };
 const standStill = { side: "center", key: "center", target: L.KEEPER.home, reactionMs: 10_000 };
 
-test("עוצמה: גבולות 15%, 65% ו-90%", () => {
+test("עוצמה: גבול 15%", () => {
   assert.equal(L.isWeak(0.1499), true);
   assert.equal(L.isWeak(0.15), false);
-  assert.equal(L.isStrong(0.6499), false);
-  assert.equal(L.isStrong(0.65), true);
-  assert.equal(L.isStrong(0.9), true);
-  assert.equal(L.isStrong(0.9001), false);
   assert.equal(L.powerFromDrag(30, 40, 100), 0.5);
   assert.equal(L.powerFromDrag(300, 400, 100), 1);
   assert.equal(L.powerFromDrag(1, 1, 0), 0);
@@ -55,11 +51,11 @@ test("השוער נע מהעמידה ליעד רק אחרי זמן התגובה"
   assert.equal(end.x, -0.72);
   assert.equal(end.progress, 1);
   // בבעיטות המאוחרות, צלילה לצד הנכון יכולה להציל גם פינה עליונה בבעיטה חזקה
-  const late = L.chooseDive(9, [], seq(0.5, 0.9)); // שמאל-גבוה
+  const late = L.chooseDive(9, [], seq(0.99, 0.5, 0.9)); // בלי ניחוש, שמאל-גבוה
   assert.equal(late.key, "left-high");
   assert.equal(L.resolveKick({ target: { x: -0.9, y: 0.9 }, power: 0.8, dive: late }).outcome, "save");
   // בבעיטה הראשונה השוער איטי, ואותה בעיטה היא גול
-  const early = L.chooseDive(1, [], seq(0.5, 0.9));
+  const early = L.chooseDive(1, [], seq(0.99, 0.5, 0.9));
   assert.equal(L.resolveKick({ target: { x: -0.9, y: 0.9 }, power: 0.8, dive: early }).outcome, "goal");
   // השוער שצלל שמאלה מציל בעיטה שמאלה ולא בעיטה ימינה
   const r = L.resolveKick({ target: { x: -0.6, y: 0.3 }, power: 0.3, dive });
@@ -69,7 +65,10 @@ test("השוער נע מהעמידה ליעד רק אחרי זמן התגובה"
 
 test("פרופיל השוער לפי מספר בעיטה", () => {
   assert.equal(L.keeperProfile(1).reactionMs, 420);
-  assert.equal(L.keeperProfile(3).weights.center, 0.5);
+  assert.equal(L.keeperProfile(3).weights.center, 0.4);
+  assert.equal(L.keeperProfile(2).anticipation, 0.3);
+  assert.equal(L.keeperProfile(6).anticipation, 0.45);
+  assert.equal(L.keeperProfile(9).anticipation, 0.55);
   assert.equal(L.keeperProfile(4).reactionMs, 300);
   assert.equal(L.keeperProfile(7).weights.left, 0.33);
   assert.equal(L.keeperProfile(8).reactionMs, 210);
@@ -77,11 +76,29 @@ test("פרופיל השוער לפי מספר בעיטה", () => {
 });
 
 test("בחירת צד לפי משקלים", () => {
-  assert.equal(L.chooseDive(1, [], seq(0.49)).side, "center");
-  assert.equal(L.chooseDive(1, [], seq(0.5, 0.1)).side, "left");
-  assert.equal(L.chooseDive(1, [], seq(0.8, 0.9)).key, "right-high");
-  assert.equal(L.chooseDive(5, [], seq(0.33)).side, "center");
-  assert.equal(L.chooseDive(5, [], seq(0.34, 0.1)).key, "left-low");
+  // הערך הראשון (0.99) אומר "בלי ניחוש מוקדם"
+  assert.equal(L.chooseDive(1, [], seq(0.99, 0.39)).side, "center");
+  assert.equal(L.chooseDive(1, [], seq(0.99, 0.4, 0.1)).side, "left");
+  assert.equal(L.chooseDive(1, [], seq(0.99, 0.8, 0.9)).key, "right-high");
+  assert.equal(L.chooseDive(5, [], seq(0.99, 0.33)).side, "center");
+  assert.equal(L.chooseDive(5, [], seq(0.99, 0.34, 0.1)).key, "left-low");
+});
+
+test("ניחוש מוקדם: צד אקראי, זמן תגובה קצר, מכסה את כל הצד", () => {
+  // בבעיטה 1 הסיכוי 30%: 0.29 מנחש, 0.3 לא
+  const g = L.chooseDive(1, [], seq(0.29, 0.5)); // 0.5 → ימין
+  assert.equal(g.guessed, true);
+  assert.equal(g.key, "right-guess");
+  assert.equal(g.reactionMs, L.KEEPER.anticipationMs);
+  assert.equal(L.chooseDive(1, [], seq(0.3, 0.39)).guessed, false);
+  assert.equal(L.chooseDive(1, [], seq(0.1, 0.49)).side, "left");
+  // ניחוש נכון מציל את שתי הפינות באותו צד, גם בבעיטה הכי חזקה
+  assert.equal(L.resolveKick({ target: { x: 0.92, y: 0.9 }, power: 1, dive: g }).outcome, "save");
+  assert.equal(L.resolveKick({ target: { x: 0.92, y: 0.1 }, power: 1, dive: g }).outcome, "save");
+  // ניחוש לצד הלא נכון משאיר את השער פתוח
+  assert.equal(L.resolveKick({ target: { x: -0.92, y: 0.9 }, power: 1, dive: g }).outcome, "goal");
+  // ובמרכז השער הוא לא עוצר
+  assert.equal(L.resolveKick({ target: { x: 0, y: 0.5 }, power: 1, dive: g }).outcome, "goal");
 });
 
 test("קורא הרגלים בבעיטות 8–10: 2 מ-3 לאותו צד → 70%", () => {
@@ -91,10 +108,10 @@ test("קורא הרגלים בבעיטות 8–10: 2 מ-3 לאותו צד → 70
   assert.equal(L.habitSide(["center", "center", "left"]), null);
   // r=0.69 < 0.7 → הצד הנפוץ
   assert.equal(L.chooseDive(8, ["left", "left", "center"], seq(0.69, 0.2)).side, "left");
-  // r=0.7 → חוזר למשקלים הרגילים (0.1 → מרכז)
-  assert.equal(L.chooseDive(8, ["left", "left", "center"], seq(0.7, 0.1)).side, "center");
+  // r=0.7 → חוזר למשקלים הרגילים (בלי ניחוש, 0.1 → מרכז)
+  assert.equal(L.chooseDive(8, ["left", "left", "center"], seq(0.7, 0.99, 0.1)).side, "center");
   // בבעיטה 7 אין קורא הרגלים
-  assert.equal(L.chooseDive(7, ["left", "left", "left"], seq(0.1)).side, "center");
+  assert.equal(L.chooseDive(7, ["left", "left", "left"], seq(0.99, 0.1)).side, "center");
 });
 
 test("בונוס מיקום: פינה, קצה, או בלי", () => {
@@ -108,8 +125,8 @@ test("בונוס מיקום: פינה, קצה, או בלי", () => {
 
 test("ניקוד בעיטה: גול 100, בונוסים רק בגול", () => {
   const s = L.scoreKick({ outcome: "goal", point: { x: 0.9, y: 0.9 }, power: 0.7, streakBefore: 0 });
-  assert.equal(s.points, 140);
-  assert.deepEqual(s.lines.map((l) => l.key), ["goal", "corner", "strength"]);
+  assert.equal(s.points, 130);
+  assert.deepEqual(s.lines.map((l) => l.key), ["goal", "corner"]);
   const save = L.scoreKick({ outcome: "save", point: { x: 0.9, y: 0.9 }, power: 0.7, streakBefore: 5 });
   assert.deepEqual(save, { points: 0, streak: 0, lines: [] });
 });
@@ -123,7 +140,7 @@ test("רצף של 4 גולים נותן בונוסים 0, 0, 10, 20", () => {
   assert.equal(L.streakBonus(10), 30);
 });
 
-test("סבב מושלם = 1610", () => {
+test("סבב מושלם = 1510", () => {
   let round = L.newRound();
   for (let i = 0; i < L.KICKS_PER_ROUND; i++) {
     const point = { x: 0.9, y: 0.9 };
@@ -133,7 +150,7 @@ test("סבב מושלם = 1610", () => {
   assert.equal(round.score, L.MAX_SCORE);
   assert.equal(L.isRoundOver(round), true);
   const stats = L.roundStats(round, 61_400);
-  assert.deepEqual(stats, { score: 1610, goals: 10, kicks: 10, shotsOnTarget: 10, accuracy: 100, bestStreak: 10, durationSec: 61 });
+  assert.deepEqual(stats, { score: 1510, goals: 10, kicks: 10, shotsOnTarget: 10, accuracy: 100, bestStreak: 10, durationSec: 61 });
 });
 
 test("סטטיסטיקות: מסגרת כוללת גול, הצלה ועמוד; רצף מתאפס", () => {

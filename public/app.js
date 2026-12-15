@@ -173,11 +173,11 @@ const RESULT_TEXT = {
   miss: { icon: "↗", title: "החטאה!" },
   weak: { icon: "↓", title: "חלש מדי" },
 };
-const LINE_LABEL = { goal: "גול", corner: "פינה", edge: "קצה", strength: "חוזק", streak: "רצף" };
+const LINE_LABEL = { goal: "גול", corner: "פינה", edge: "קצה", streak: "רצף" };
 
 const STATUS = {
   ready: "גרור מהכדור לכיוון השער ושחרר כדי לבעוט.",
-  aiming: "שחרר כדי לבעוט. גרירה ארוכה יותר = בעיטה חזקה יותר.",
+  aiming: "שחרר כדי לבעוט. גרירה ארוכה = בעיטה חזקה.",
   flight: "הכדור באוויר…",
 };
 
@@ -299,7 +299,6 @@ function setPowerMeter(value) {
   const pct = Math.round(value * 100);
   powerFill.style.width = `${pct}%`;
   powerValue.textContent = `${pct}%`;
-  power.classList.toggle("is-strong", Logic.isStrong(value));
 }
 
 // ---------- גרירה ----------

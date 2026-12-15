@@ -7,29 +7,36 @@
 //   y: מ-0 (קו השער) עד 1 (המשקוף)
 
 export const KICKS_PER_ROUND = 10;
-export const MAX_SCORE = 1610;
+export const MAX_SCORE = 1510;
 
 export const LIMITS = { maxX: 1.3, maxY: 1.25 };
 export const FRAME_MARGIN = 0.04;
 const EPS = 1e-9;
 
-export const POWER = { weak: 0.15, strongMin: 0.65, strongMax: 0.9 };
+export const POWER = { weak: 0.15 };
 export const FLIGHT_MS = { slow: 750, fast: 420 };
 
-export const POINTS = { goal: 100, corner: 30, edge: 15, strength: 10, streakStep: 10, streakCap: 30 };
+export const POINTS = { goal: 100, corner: 30, edge: 15, streakStep: 10, streakCap: 30 };
 
 // השוער: נקודת עמידה, יעדי צלילה, מהירות ואליפסת כיסוי (ביחידות המרחב המנורמל)
 export const KEEPER = {
   home: { x: 0, y: 0.42 },
   targets: {
-    "left-low": { x: -0.85, y: 0.25 },
-    "left-high": { x: -0.85, y: 0.75 },
-    "right-low": { x: 0.85, y: 0.25 },
-    "right-high": { x: 0.85, y: 0.75 },
+    // יעדי הצלילה לצדדים הם הפינות עצמן
+    "left-low": { x: -0.88, y: 0.18 },
+    "left-high": { x: -0.88, y: 0.82 },
+    "right-low": { x: 0.88, y: 0.18 },
+    "right-high": { x: 0.88, y: 0.82 },
     center: { x: 0, y: 0.55 },
+    // ניחוש מוקדם: השוער עומד מראש באמצע הצד ומגיע לשתי הפינות שבו
+    "left-guess": { x: -0.86, y: 0.5 },
+    "right-guess": { x: 0.86, y: 0.5 },
   },
-  diveMs: 340,
+  diveMs: 300,
   reach: { rx: 0.32, ry: 0.38 },
+  // "ניחוש מוקדם": לפעמים השוער בוחר צד מראש, זז כמעט מיד ומכסה את כל הצד
+  anticipationMs: 100,
+  guessReach: { rx: 0.3, ry: 0.56 },
 };
 
 export const OUTCOME = { goal: "goal", save: "save", miss: "miss", post: "post", weak: "weak" };
@@ -48,7 +55,6 @@ export function powerFromDrag(dx, dy, reference) {
 }
 
 export const isWeak = (power) => power < POWER.weak;
-export const isStrong = (power) => power >= POWER.strongMin && power <= POWER.strongMax;
 
 /** זמן מעוף במילישניות: 750 בעוצמה המינימלית עד 420 במקסימלית, ליניארי. */
 export function flightTime(power) {
@@ -66,9 +72,9 @@ export function sideOf(x) {
 
 /** זמן תגובה ומשקלים לפי מספר הבעיטה (1–10). */
 export function keeperProfile(kickNumber) {
-  if (kickNumber <= 3) return { reactionMs: 420, weights: { center: 0.5, left: 0.25, right: 0.25 } };
-  if (kickNumber <= 7) return { reactionMs: 300, weights: { center: 0.34, left: 0.33, right: 0.33 } };
-  return { reactionMs: 210, weights: { center: 0.34, left: 0.33, right: 0.33 }, habitReader: true };
+  if (kickNumber <= 3) return { reactionMs: 420, anticipation: 0.3, weights: { center: 0.4, left: 0.3, right: 0.3 } };
+  if (kickNumber <= 7) return { reactionMs: 300, anticipation: 0.45, weights: { center: 0.34, left: 0.33, right: 0.33 } };
+  return { reactionMs: 210, anticipation: 0.55, weights: { center: 0.34, left: 0.33, right: 0.33 }, habitReader: true };
 }
 
 /** הצד שחזר לפחות פעמיים ב-3 הבעיטות האחרונות (שמאל או ימין), או null. */
@@ -97,10 +103,16 @@ export function chooseDive(kickNumber, previousSides = [], rand = Math.random) {
     const habit = habitSide(previousSides);
     if (habit && rand() < 0.7) side = habit;
   }
+  // ניחוש מוקדם: השוער בוחר צד אקראי וזז כמעט מיד, בלי לחכות לבעיטה
+  if (!side && rand() < profile.anticipation) {
+    const guessSide = rand() < 0.5 ? "left" : "right";
+    const key = guessSide + "-guess";
+    return { side: guessSide, key, target: KEEPER.targets[key], reactionMs: KEEPER.anticipationMs, guessed: true };
+  }
   if (!side) side = pickWeighted(profile.weights, rand());
   const height = side === "center" ? "" : rand() < 0.5 ? "-low" : "-high";
   const key = side === "center" ? "center" : side + height;
-  return { side, key, target: KEEPER.targets[key], reactionMs: profile.reactionMs };
+  return { side, key, target: KEEPER.targets[key], reactionMs: profile.reactionMs, guessed: false };
 }
 
 /** מיקום מרכז השוער elapsedMs אחרי הבעיטה. */
@@ -114,9 +126,9 @@ export function keeperPositionAt(dive, elapsedMs) {
 }
 
 /** האם הנקודה בתוך אליפסת הכיסוי של השוער. */
-export function keeperCovers(keeper, point) {
-  const dx = (point.x - keeper.x) / KEEPER.reach.rx;
-  const dy = (point.y - keeper.y) / KEEPER.reach.ry;
+export function keeperCovers(keeper, point, reach = KEEPER.reach) {
+  const dx = (point.x - keeper.x) / reach.rx;
+  const dy = (point.y - keeper.y) / reach.ry;
   return dx * dx + dy * dy <= 1;
 }
 
@@ -144,7 +156,7 @@ export function resolveKick({ target, power, dive }) {
   if (isWeak(power)) outcome = OUTCOME.weak;
   else if (hitsFrame(point)) outcome = OUTCOME.post;
   else if (isOutside(point)) outcome = OUTCOME.miss;
-  else if (keeperCovers(keeper, point)) outcome = OUTCOME.save;
+  else if (keeperCovers(keeper, point, dive.guessed ? KEEPER.guessReach : KEEPER.reach)) outcome = OUTCOME.save;
   else outcome = OUTCOME.goal;
   return { outcome, flightMs, keeper, point };
 }
@@ -173,7 +185,6 @@ export function scoreKick({ outcome, point, power, streakBefore }) {
   const lines = [{ key: "goal", points: POINTS.goal }];
   const zone = zoneBonus(point);
   if (zone.type) lines.push({ key: zone.type, points: zone.points });
-  if (isStrong(power)) lines.push({ key: "strength", points: POINTS.strength });
   const sb = streakBonus(streak);
   if (sb > 0) lines.push({ key: "streak", points: sb });
   return { points: lines.reduce((sum, l) => sum + l.points, 0), streak, lines };
