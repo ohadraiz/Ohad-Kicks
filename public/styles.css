@@ -367,6 +367,14 @@ h1, h2 { margin: 0; font-weight: 700; }
   -webkit-user-select: none;
 }
 
+.board-text text {
+  font-family: var(--font-display);
+  font-size: 17px;
+}
+
+/* הקהל שקט יותר מהשוער: עמום, כדי שהשוער הכתום יבלוט */
+#crowd { opacity: 0.72; }
+
 .keeper-number {
   font-family: var(--font-display);
   font-size: 17px;
@@ -444,7 +452,7 @@ h1, h2 { margin: 0; font-weight: 700; }
 .power-track {
   position: relative;
   flex: 1;
-  height: 12px;
+  height: 16px;
   background: var(--night-deep);
   border: 1px solid #1F335E;
   border-radius: 999px;
@@ -479,6 +487,9 @@ h1, h2 { margin: 0; font-weight: 700; }
 .game-status {
   margin: 0 auto;
   min-height: 1.55em;
+  font-size: 1.125rem;
+  font-weight: 500;
+  color: var(--chalk);
 }
 
 /* ---------- סיכום ---------- */

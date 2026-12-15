@@ -228,12 +228,56 @@ function resetPitch() {
   setPowerMeter(0);
 }
 
-function setBall(p, scale) {
+const ballShadow = $("ball-shadow");
+
+/** groundY: איפה הכדור היה על הדשא בלי הקשת, כדי שהצל יישאר על הקרקע. */
+function setBall(p, scale, groundY = p.y) {
   ball.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${scale.toFixed(3)})`);
+  const lift = Math.max(0, groundY - p.y);
+  ballShadow.setAttribute("cx", p.x.toFixed(1));
+  ballShadow.setAttribute("cy", (groundY + 18 * scale).toFixed(1));
+  ballShadow.setAttribute("rx", (18 * scale).toFixed(1));
+  ballShadow.setAttribute("ry", (5 * scale).toFixed(1));
+  ballShadow.setAttribute("fill-opacity", (0.35 * Math.max(0.3, 1 - lift / 40)).toFixed(2));
 }
 
-// מרכז הגוף של השוער נמצא 48 יחידות מעל כפות הרגליים (לפני הקטנה ל-0.82)
-const KEEPER_SCALE = 0.82;
+// ---------- קהל ביציע: נוצר פעם אחת, עם אקראיות קבועה כדי שייראה אותו דבר בכל טעינה ----------
+function drawCrowd() {
+  const group = $("crowd");
+  // בלי כתום: הכתום שמור לשוער
+  const shirts = ["#2B4C8C", "#A8342A", "#C99A2E", "#C9D2E0", "#3E7C59", "#7A8BA8", "#1F335E", "#2F7F86"];
+  const skins = ["#D49A6D", "#B57A4E", "#8C5A3C", "#E7BE95"];
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const ns = "http://www.w3.org/2000/svg";
+  const frag = document.createDocumentFragment();
+  const rows = [26, 64, 102, 140, 178];
+  rows.forEach((rowY, r) => {
+    const size = 4.2 + r * 0.6;          // שורות קרובות יותר גדולות יותר
+    const step = size * 2.5;
+    for (let x = -4 + rand() * step; x < 404; x += step * (0.85 + rand() * 0.35)) {
+      const y = rowY + (rand() - 0.5) * 3;
+      const body = document.createElementNS(ns, "rect");
+      body.setAttribute("x", (x - size).toFixed(1));
+      body.setAttribute("y", (y + size * 0.6).toFixed(1));
+      body.setAttribute("width", (size * 2).toFixed(1));
+      body.setAttribute("height", (size * 2.2).toFixed(1));
+      body.setAttribute("rx", (size * 0.8).toFixed(1));
+      body.setAttribute("fill", shirts[Math.floor(rand() * shirts.length)]);
+      const head = document.createElementNS(ns, "circle");
+      head.setAttribute("cx", x.toFixed(1));
+      head.setAttribute("cy", y.toFixed(1));
+      head.setAttribute("r", (size * 0.62).toFixed(1));
+      head.setAttribute("fill", skins[Math.floor(rand() * skins.length)]);
+      frag.append(body, head);
+    }
+  });
+  group.append(frag);
+}
+drawCrowd();
+
+// מרכז הגוף של השוער נמצא 48 יחידות מעל כפות הרגליים (לפני ההקטנה ל-0.95)
+const KEEPER_SCALE = 0.95;
 const KEEPER_BODY_OFFSET = 48;
 function setKeeper(pos, angle, pose) {
   const c = toSvg(pos);
@@ -382,9 +426,12 @@ function animateKick({ result, dive, kickPower }) {
       const elapsed = duration === 0 ? flightMs : Math.min(now - startAt, duration);
       const t = duration === 0 ? 1 : elapsed / duration;
       const e = easeOut(t);
+      const groundY = BALL_HOME.y + (end.y - BALL_HOME.y) * e;
       setBall(
-        { x: BALL_HOME.x + (end.x - BALL_HOME.x) * e, y: BALL_HOME.y + (end.y - BALL_HOME.y) * e - Math.sin(Math.PI * t) * arc },
-        1 + (endScale - 1) * e
+        { x: BALL_HOME.x + (end.x - BALL_HOME.x) * e, y: groundY - Math.sin(Math.PI * t) * arc },
+        1 + (endScale - 1) * e,
+        // הצל נשאר על הדשא: יורד ממקום הכדור עד קו השער ולא עולה איתו לגובה
+        Math.max(groundY, BALL_HOME.y + (GOAL.lineY - BALL_HOME.y) * e)
       );
       const k = Logic.keeperPositionAt(dive, elapsed);
       setKeeper(k, diveAngle(dive, k.progress), k.progress > 0 ? "reach" : "ready");

@@ -8,6 +8,7 @@
   <title>פנדל הזהב</title>
   <link rel="preload" href="fonts/karantina-700-hebrew.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/rubik-hebrew.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23F4F7FB' stroke='%230E1A33' stroke-width='2'/%3E%3Cpolygon points='16,10 21.7,14.2 19.5,20.8 12.5,20.8 10.3,14.2' fill='%230E1A33'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
 </head>
@@ -107,17 +108,39 @@
               <stop offset="1" stop-color="#16264A"/>
             </linearGradient>
             <radialGradient id="g-flood" cx="0.5" cy="0.35" r="0.6">
-              <stop offset="0" stop-color="#FFF6D8" stop-opacity="0.22"/>
-              <stop offset="0.55" stop-color="#FFF6D8" stop-opacity="0.07"/>
+              <stop offset="0" stop-color="#FFF6D8" stop-opacity="0.32"/>
+              <stop offset="0.55" stop-color="#FFF6D8" stop-opacity="0.1"/>
               <stop offset="1" stop-color="#FFF6D8" stop-opacity="0"/>
+            </radialGradient>
+            <!-- כתם אור על הדשא מול השער, וקצוות כהים יותר -->
+            <radialGradient id="g-pool" cx="0.5" cy="0.18" r="0.62">
+              <stop offset="0" stop-color="#E9FFD9" stop-opacity="0.22"/>
+              <stop offset="0.6" stop-color="#E9FFD9" stop-opacity="0.06"/>
+              <stop offset="1" stop-color="#E9FFD9" stop-opacity="0"/>
+            </radialGradient>
+            <radialGradient id="g-vignette" cx="0.5" cy="0.45" r="0.75">
+              <stop offset="0.6" stop-color="#050B18" stop-opacity="0"/>
+              <stop offset="1" stop-color="#050B18" stop-opacity="0.55"/>
             </radialGradient>
             <linearGradient id="g-pitch-light" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.10"/>
               <stop offset="1" stop-color="#000000" stop-opacity="0.18"/>
             </linearGradient>
-            <pattern id="p-net" width="10" height="10" patternUnits="userSpaceOnUse">
-              <path d="M0 0 L10 10 M10 0 L0 10" stroke="#F4F7FB" stroke-opacity="0.22" stroke-width="0.8"/>
+            <pattern id="p-net" width="8" height="8" patternUnits="userSpaceOnUse">
+              <path d="M0 0 L8 8 M8 0 L0 8" stroke="#F4F7FB" stroke-opacity="0.5" stroke-width="0.7"/>
             </pattern>
+            <pattern id="p-net-side" width="6" height="6" patternUnits="userSpaceOnUse">
+              <path d="M0 0 L6 6 M6 0 L0 6" stroke="#DCE3EE" stroke-opacity="0.38" stroke-width="0.6"/>
+            </pattern>
+            <linearGradient id="g-board" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#16264A"/>
+              <stop offset="1" stop-color="#0B1630"/>
+            </linearGradient>
+            <linearGradient id="g-crowd-fade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#070E1F" stop-opacity="0.85"/>
+              <stop offset="0.6" stop-color="#070E1F" stop-opacity="0.15"/>
+              <stop offset="1" stop-color="#070E1F" stop-opacity="0"/>
+            </linearGradient>
             <radialGradient id="g-ball" cx="0.36" cy="0.3" r="0.75">
               <stop offset="0" stop-color="#FFFFFF"/>
               <stop offset="0.7" stop-color="#E6EAF1"/>
@@ -142,9 +165,28 @@
           </defs>
 
           <g clip-path="url(#clip-arena)">
-          <!-- יציע ותאורה -->
+          <!-- יציע: מדרגות וקהל (הקהל מצויר ב-app.js), ותאורת זרקורים -->
           <rect width="400" height="240" fill="url(#g-stands)"/>
+          <g class="stands-steps" fill="#0C1836">
+            <rect y="40" width="400" height="3"/>
+            <rect y="78" width="400" height="3"/>
+            <rect y="116" width="400" height="3"/>
+            <rect y="154" width="400" height="3"/>
+          </g>
+          <g id="crowd" aria-hidden="true"></g>
+          <rect width="400" height="200" fill="url(#g-crowd-fade)"/>
           <ellipse cx="200" cy="150" rx="260" ry="170" fill="url(#g-flood)"/>
+
+          <!-- לוח פרסום מאחורי השער -->
+          <g class="board">
+            <rect y="196" width="400" height="30" fill="url(#g-board)"/>
+            <rect y="196" width="400" height="2" fill="#F2B632" fill-opacity="0.85"/>
+            <g class="board-text" fill="#F2B632" fill-opacity="0.9">
+              <text x="28" y="216" text-anchor="middle">פנדל הזהב</text>
+              <text x="372" y="216" text-anchor="middle">פנדל הזהב</text>
+            </g>
+            <rect y="226" width="400" height="10" fill="#1D5A36"/>
+          </g>
 
           <!-- מגרש -->
           <g class="pitch">
@@ -153,6 +195,7 @@
             <rect y="328" width="400" height="42" fill="#24663F"/>
             <rect y="418" width="400" height="54" fill="#24663F"/>
             <rect y="236" width="400" height="284" fill="url(#g-pitch-light)"/>
+            <rect y="236" width="400" height="284" fill="url(#g-pool)"/>
             <g stroke="#F4F7FB" stroke-opacity="0.75" stroke-width="2" fill="none">
               <line x1="0" y1="236" x2="400" y2="236"/>
               <path d="M30 236 L14 266 L386 266 L370 236"/>
@@ -163,8 +206,16 @@
 
           <!-- שער -->
           <g class="goal">
-            <rect x="61" y="141" width="278" height="95" fill="#0A1328" fill-opacity="0.55"/>
-            <rect x="61" y="141" width="278" height="95" fill="url(#p-net)"/>
+            <!-- עומק הרשת: גב, צדדים וגג -->
+            <path d="M61 141 L77 156 L323 156 L339 141 Z" fill="url(#p-net-side)"/>
+            <path d="M61 141 L77 156 L77 228 L61 236 Z" fill="#0A1328" fill-opacity="0.25"/>
+            <path d="M339 141 L323 156 L323 228 L339 236 Z" fill="#0A1328" fill-opacity="0.25"/>
+            <path d="M61 141 L77 156 L77 228 L61 236 Z" fill="url(#p-net-side)"/>
+            <path d="M339 141 L323 156 L323 228 L339 236 Z" fill="url(#p-net-side)"/>
+            <rect x="77" y="156" width="246" height="72" fill="#0A1328" fill-opacity="0.3"/>
+            <rect x="77" y="156" width="246" height="72" fill="url(#p-net)"/>
+            <path d="M77 156 V228 L61 236 M323 156 V228 L339 236 M77 156 H323" stroke="#C9D2E0" stroke-opacity="0.55" stroke-width="1.2" fill="none"/>
+            <ellipse cx="200" cy="237" rx="150" ry="4" fill="#000" fill-opacity="0.25"/>
             <g fill="#F4F7FB">
               <rect x="55" y="135" width="6" height="101" rx="2"/>
               <rect x="339" y="135" width="6" height="101" rx="2"/>
@@ -177,7 +228,7 @@
           </g>
 
           <!-- שוער: מבט חזיתי, תנוחת המתנה -->
-          <g class="keeper" id="keeper" data-pose="ready" transform="translate(200 236) scale(0.82)">
+          <g class="keeper" id="keeper" data-pose="ready" transform="translate(200 236) scale(0.95)">
             <g class="keeper-body" id="keeper-body">
               <ellipse cx="0" cy="1" rx="24" ry="4" fill="#000" fill-opacity="0.35"/>
               <!-- רגליים -->
@@ -243,6 +294,12 @@
             <path id="aim-line" d="" fill="none" stroke="#F4F7FB" stroke-width="2.5" stroke-dasharray="6 7" stroke-linecap="round"/>
             <circle id="aim-target" r="9" fill="none" stroke="#F2B632" stroke-width="2.5"/>
           </g>
+
+          <!-- קצוות כהים: ממקדים את העין בשער ובכדור -->
+          <rect width="400" height="520" fill="url(#g-vignette)" pointer-events="none"/>
+
+          <!-- צל הכדור על הדשא -->
+          <ellipse id="ball-shadow" cx="200" cy="458" rx="18" ry="5" fill="#000" fill-opacity="0.35"/>
 
           <!-- כדור -->
           <g class="ball" id="ball" transform="translate(200 440)">
